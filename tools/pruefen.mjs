@@ -4,12 +4,12 @@ import { make, step, tap, DS } from '../core.js';
 import { robust } from './solver.mjs';
 let ok = true; const err = s => { ok = false; console.error('FEHLER', s); };
 LEVELS.forEach((lv, i) => {
-  const c = {}; lv.t.flat().forEach(x => c[x] = (c[x] || 0) + 1); if (Object.values(c).some(x => x % 4)) err(`Level ${i + 1}: Farbzahl`);
+  const c = {}; lv.t.flat().forEach(x => c[x & 15] = (c[x & 15] || 0) + 1); if (Object.values(c).some(x => x !== 4)) err(`Level ${i + 1}: Farbe nicht genau viermal`);
   if (!robust(lv, lv.sol, 200)) err(`Level ${i + 1}: Lösung`);
   for (let r = 0; r < 100; r++) {
     const g = make(lv, Math.random() * 9), N = lv.t.flat().length;
     for (let k = 0; k < 3000; k++) {
-      if (Math.random() < .05) tap(g, Math.random() * lv.t.length | 0);
+      if (Math.random() < .05) tap(g, Math.random() * (lv.t.length + 1) | 0);
       step(g, Math.random() * DS);
       if (g.tubes.flat().length + g.cups.filter(Boolean).length + g.done * 4 !== N) { err(`Level ${i + 1}: Murmel verloren`); break; }
     }

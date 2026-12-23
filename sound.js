@@ -20,3 +20,4 @@ export const bin = v => tone(v > 7 ? 1568 : v > 3 ? 1047 : 659, .3, .12, 'triang
 export const crack = () => { tone(3200, .12, .1, 'square'); tone(2300, .2, .07); };
 export const nope = () => tone(150, .18, .2, 'triangle');
 export const fanfare = () => [0, 2, 4, 5, 7].forEach((k, i) => tone(P[k], .5, .15, 'triangle', i * .09));
+export const lever = () => { tone(240, .12, .2, 'triangle'); tone(480, .08, .1, 'triangle', .07); };

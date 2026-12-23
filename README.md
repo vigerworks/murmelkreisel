@@ -1,14 +1,25 @@
 # Murmelkreisel
 
-3D-Sortierspiel im Browser für Handy und Laptop (Prototyp, Paket 1). Vorbild für das Prinzip: Loop Sort. Optik, Holz, Glas und Klänge stammen aus Marble Attaq.
+3D-Sortierspiel im Browser für Handy und Laptop. Vorbild für das Prinzip: Loop Sort. Optik, Glas und Klänge stammen aus Marble Attaq.
 
 ## Regeln
 
-- Röhre antippen: Ihre obersten gleichfarbigen Murmeln rollen nacheinander auf freie Schalen der Rundbahn.
+- Röhre antippen: Sie kippt, und ihre obersten gleichfarbigen Murmeln rollen nacheinander auf freie Schalen der Bahn. Ein Riegel hält die übrigen zurück.
 - Eine Murmel fällt in die erste Röhre in Rollrichtung, die leer ist oder in der ihre Farbe oben liegt.
-- Vier gleiche Murmeln in einer Röhre: Die Röhre ist fertig und wird sichtbar gefüllt verschlossen, in der Mitte erscheint eine Murmel als Fortschritt.
-- Die Bahn dreht immer. Zum Ausgeben kippt die Röhre an, ein Riegel hält die übrigen Murmeln zurück.
-- Sind alle Schalen belegt und nichts passt mehr, ist das Level verloren. Züge lassen sich zurücknehmen.
+- Jede Farbe gibt es pro Level genau einmal, also vier Murmeln. Liegen sie allein in einer Röhre, ist die Röhre fertig und wird verschlossen.
+- Geht nichts mehr, ist das Level verloren. Züge lassen sich beliebig zurücknehmen.
+
+## Abwechslung
+
+- Bahnformen: Oval, Kreis, Bohne, Acht mit Brücke
+- Röhren mit 3, 4 oder 5 Plätzen
+- Verdeckte Murmeln (zeigen ihre Farbe erst oben), Eis (taut, sobald eine Röhre fertig ist), Farbschloss (nimmt nur eine Farbe an), Wenden (kehrt die Laufrichtung um, kostet keinen Zug)
+- Welten: Werkstatt, Garten, Abend, Winter, Nacht
+- Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
+
+## Bedienung am Laptop
+
+Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `W` wendet, `Z` nimmt zurück.
 
 ## Starten
 
@@ -20,13 +31,13 @@ Danach http://localhost:8000 öffnen.
 
 | Datei | Inhalt |
 | --- | --- |
-| `core.js` | Regeln und Bahngeometrie, ohne Grafik |
-| `levels.js` | 5 Testlevel mit geprüfter Lösung (erzeugt) |
-| `scene.js` | 3D-Modelle |
+| `core.js` | Regeln und Bahnformen, ohne Grafik |
+| `levels.js` | 15 Testlevel mit geprüfter Lösung (erzeugt) |
+| `scene.js` | 3D-Modelle, Farben, Welten |
 | `game.js` | Ablauf, Eingabe, Oberfläche |
 | `sound.js` | Klänge, live erzeugt |
 | `three.module.min.js` | three.js r186 (MIT), gekürzt mit `tools/three.sh` |
 | `tools/solver.mjs` | Löser, Zeitprüfung, Schwierigkeitsmaß |
-| `tools/gen.mjs` | Levelgenerator: `npm run levels` |
+| `tools/gen.mjs` | Levelgenerator: `npm run levels`, einzelne Level mit `npm run levels -- 7 12` |
 | `tools/pruefen.mjs` | Prüfung aller Level: `npm test` |
 | `fonts/` | Lilita One und Nunito (Open Font License) |

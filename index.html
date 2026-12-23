@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Murmelkreisel</title>
-<meta name="claude:search" content="Murmelkreisel ist ein 3D-Sortierspiel mit Glasmurmeln. Man tippt Glasröhren an, ihre obersten Murmeln rollen auf eine Rundbahn aus Holz und fallen von selbst in passende Röhren. Prototyp mit fünf Testleveln. Auch: Murmelspiel, Farben sortieren, Kugelbahn, marble loop sort puzzle.">
+<meta name="claude:search" content="Murmelkreisel ist ein 3D-Sortierspiel mit Glasmurmeln. Man tippt Glasröhren an, ihre obersten Murmeln rollen auf eine Rundbahn aus Holz und fallen von selbst in passende Röhren. 15 Testlevel mit Oval, Kreis, Bohne und Acht, dazu Eis, verdeckte Murmeln, Farbschlösser und Richtungswechsel. Auch: Murmelspiel, Farben sortieren, Kugelbahn, marble loop sort puzzle.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#4b2a1a">
 <link rel="stylesheet" href="style.css">
@@ -18,6 +18,7 @@
 <p id="toast" role="status"></p>
 <nav id="dock">
   <button id="bUndo"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3"/></svg>Zurück</button>
+  <button id="bTurn" hidden><svg viewBox="0 0 24 24"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4"/></svg>Wenden</button>
   <button id="bNew"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 1 6M20 3v5h-5"/></svg>Neu</button>
 </nav>
 <div id="veil" hidden><section id="card" role="dialog" aria-modal="true" tabindex="-1"></section></div>

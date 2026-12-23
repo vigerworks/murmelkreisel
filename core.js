@@ -1,63 +1,103 @@
-// Spielregeln ohne Grafik. Eine Murmel ist eine Zahl: Farbe (Bits 0-3) + 16 * laufende Nummer.
-export const CAP = 4, R = 1.35, DS = .2;
-export const TIP = 3.8; // so weit läuft die Bahn, bis eine angetippte Röhre gekippt ist
-export const col = m => m & 15;
+// Spielregeln ohne Grafik. Eine Murmel ist eine Zahl: Farbe (Bits 0-3) + 16 verdeckt + 32 Eis + 64 * laufende Nummer.
+export const NEED = 4, DS = .2;   // NEED: so viele Murmeln hat jede Farbe
+export const TIP = 3.8;           // so weit läuft die Bahn, bis eine angetippte Röhre gekippt ist
+export const HID = 16, ICE = 32;
+export const col = m => m & 15, id = m => m >> 6;
+export const EDGE = .62;          // Bahnmitte bis Röhrenmündung
+export const slot = (j, cap) => .52 + (cap - 1 - j) * .9, tubeLen = cap => slot(0, cap) + .56;
 
-// Bahn: zwei Geraden (Länge 2L) und zwei Halbkreise (Radius R). s läuft von 0 bis len.
-export function track(n) {
-  const h = n / 2, pitch = { 4: 3.2, 6: 2.9, 8: 2.7, 10: 2.5 }[n], L = h * pitch / 2, bow = Math.PI * R, len = 4 * L + 2 * bow;
-  const u = [], side = [], mouth = [];
-  for (let i = 0; i < n; i++) {
-    const right = i < h, k = right ? i : n - 1 - i;
-    u[i] = -L + (k + .5) * pitch; side[i] = right ? 1 : -1;
-    mouth[i] = right ? u[i] + L : 2 * L + bow + (L - u[i]);
-  }
-  return { n, pitch, L, len, u, side, mouth };
+/* ---------- Bahnformen ----------
+   path(p): Mittellinie für p = 0..1 als [x, z, Höhe]; tubes: [p, Richtung x, Richtung z]; bowl: Plätze der Fortschrittsmurmeln */
+const PITCH = { 4: 3.2, 6: 2.9, 8: 2.7, 10: 2.5, 12: 2.3 };
+function oval(n, bend = 0) {
+  const R = 1.35, h = n / 2, L = h * PITCH[n] / 2, bow = Math.PI * R, len = 4 * L + 2 * bow, f = x => bend * (Math.cos(x / (L + R) * Math.PI / 2) - .5);
+  const raw = s => {
+    if (s < 2 * L) return [s - L, R]; s -= 2 * L; if (s < bow) return [L + Math.sin(s / R) * R, Math.cos(s / R) * R];
+    s -= bow; if (s < 2 * L) return [L - s, -R]; s -= 2 * L; return [-L - Math.sin(s / R) * R, -Math.cos(s / R) * R];
+  };
+  const tubes = Array.from({ length: n }, (_, i) => { const right = i < h, k = right ? i : n - 1 - i, u = -L + (k + .5) * PITCH[n]; return [(right ? u + L : 2 * L + bow + L - u) / len, 0, right ? 1 : -1]; });
+  return { path: p => { const [x, z] = raw(p * len); return [x, z + f(x), 0]; }, tubes, bowl: (k, all) => { const x = (k - (all - 1) / 2) * Math.min(1.05, (2 * L + .3) / Math.max(1, all - 1)); return [x, f(x)]; } };
 }
-// Punkt auf der Bahn, off = Abstand zur Mittellinie nach außen
+function kreis(n) {
+  const R = { 6: 2.35, 8: 2.7, 10: 3.2 }[n];
+  return { path: p => [Math.sin(p * 2 * Math.PI) * R, Math.cos(p * 2 * Math.PI) * R, 0], tubes: Array.from({ length: n }, (_, i) => { const p = (i + .5) / n, a = p * 2 * Math.PI; return [p, Math.sin(a), Math.cos(a)]; }), bowl: (k, all) => { const a = k / all * 2 * Math.PI, r = all > 1 ? Math.min(R - 1.25, .62 / Math.sin(Math.PI / Math.max(3, all))) : 0; return [Math.sin(a) * r, Math.cos(a) * r]; } };
+}
+function acht() { // liegende Acht, ein Ast läuft über eine Brücke
+  const A = 7, B = 2.05, q = [1.05, .6], t = [...q.slice().reverse(), ...q.map(a => Math.PI - a), ...q.slice().reverse().map(a => Math.PI + a), ...q.map(a => 2 * Math.PI - a)];
+  const up = d => { const k = Math.min(1, Math.max(0, (3.5 - Math.abs(d)) / 2.4)); return 1.3 * k * k * (3 - 2 * k); };
+  return { path: p => { const a = p * 2 * Math.PI, x = A * Math.cos(a), z = B * Math.sin(2 * a); return [x, z, p > .1 && p < .4 ? up(Math.hypot(x, z)) : 0]; }, tubes: t.map(a => [a / 2 / Math.PI, 0, Math.sign(Math.sin(2 * a))]), bowl: (k) => [(k % 2 ? 1 : -1) * (3.05 + (k >> 1) * .84), 0] };
+}
+const SHAPES = { oval: n => oval(n), bohne: n => oval(n, 1.7), kreis, acht };
+
+const cache = {};
+export function track(shape, n) {
+  const key = shape + n; if (cache[key]) return cache[key];
+  const def = SHAPES[shape](n), N = 4000, P = [], S = [0];
+  for (let i = 0; i <= N; i++) { P.push(def.path(i === N ? 0 : i / N)); if (i) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); }
+  const len = S[N], M = Math.round(len / .05), T = []; let j = 0;
+  for (let i = 0; i <= M; i++) { const s = i / M * len; while (j < N - 1 && S[j + 1] < s) j++; const k = (s - S[j]) / (S[j + 1] - S[j] || 1); T.push([0, 1, 2].map(c => P[j][c] + (P[j + 1][c] - P[j][c]) * k)); }
+  const tr = { shape, n, len, T, M, bowl: def.bowl };
+  tr.tubes = def.tubes.map(([p, dx, dz]) => {
+    const f = p * N, i = Math.floor(f), s = S[i] + (S[i + 1] - S[i]) * (f - i), [x, z] = at(tr, s), [nx, nz] = normal(tr, s), c = nx * dx + nz * dz;
+    return { s, dx, dz, side: Math.sign(c), x: x + dx * EDGE / Math.abs(c), z: z + dz * EDGE / Math.abs(c) };
+  });
+  tr.mouth = tr.tubes.map(t => t.s); return cache[key] = tr;
+}
+export function normal(tr, s) { const a = at(tr, s - .06), b = at(tr, s + .06), l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }
+// Punkt auf der Bahn [x, z, Höhe], off = Abstand zur Mittellinie
 export function at(tr, s, off = 0) {
-  const { L, len } = tr, bow = Math.PI * R, q = R + off; s = ((s % len) + len) % len;
-  if (s < 2 * L) return [s - L, q];
-  s -= 2 * L; if (s < bow) { const a = s / R; return [L + Math.sin(a) * q, Math.cos(a) * q]; }
-  s -= bow; if (s < 2 * L) return [L - s, -q];
-  s -= 2 * L; const a = s / R; return [-L - Math.sin(a) * q, -Math.cos(a) * q];
+  const { len, T, M } = tr, f = (((s % len) + len) % len) / len * M, i = Math.min(M - 1, Math.floor(f)), k = f - i, a = T[i], b = T[i + 1];
+  const p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  if (off) { const [nx, nz] = normal(tr, s); p[0] += nx * off; p[1] += nz * off; } return p;
 }
 
-// Level: { t: Röhren (unten → oben, Farben), c: Anzahl Schalen auf der Bahn }
+/* ---------- Spielzustand ----------
+   Level: s Form, t Röhren (unten → oben), k Plätze je Röhre, c Schalen, o Farbschloss je Röhre (0 = keins), d Richtungshebel */
+export const top = a => a.length ? col(a[a.length - 1]) : 0;
+export function run(a) { // so viele Murmeln rollen beim Kippen heraus: gleiche Farbe, offen, nicht vereist
+  let k = 0; const c = top(a); while (k < a.length) { const m = a[a.length - 1 - k]; if (col(m) !== c || m & ICE || (k && m & HID)) break; k++; } return k;
+}
+const reveal = (g, t, ev) => { const a = g.tubes[t], m = a[a.length - 1]; if (m & HID) { a[a.length - 1] = m & ~HID; ev?.('show', t, a[a.length - 1]); } };
 export function make(lv, ph = 0) {
-  let id = 0;
-  return { tr: track(lv.t.length), tubes: lv.t.map(a => a.map(c => c + 16 * ++id)), lock: lv.t.map(() => false), pend: lv.t.map(() => 0), wait: lv.t.map(() => 0), cups: Array(lv.c).fill(0), ph, done: 0, moves: 0 };
+  let n = 0; const N = lv.t.length, z = () => Array(N).fill(0);
+  const g = { tr: track(lv.s, N), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d, dir: 1, tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), lock: Array(N).fill(false), pend: z(), wait: z(), cups: Array(lv.c).fill(0), ph, done: 0, moves: 0 };
+  for (let t = 0; t < N; t++) reveal(g, t); return g;
 }
 export const copy = g => ({ ...g, tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), cups: g.cups.slice() });
-export const top = a => a.length ? col(a[a.length - 1]) : 0;
-export const run = a => { let k = 0; const c = top(a); while (k < a.length && col(a[a.length - 1 - k]) === c) k++; return k; };
-export const fits = (g, t, c) => { const a = g.tubes[t]; return !g.lock[t] && !g.pend[t] && a.length < CAP && (!a.length || top(a) === c); };
+export const fits = (g, t, c) => { const a = g.tubes[t]; return !g.lock[t] && !g.pend[t] && a.length < g.cap[t] && (!g.only[t] || g.only[t] === c) && (!a.length || top(a) === c); };
 export const full = g => g.cups.every(Boolean);
-export const canTap = (g, t) => !g.lock[t] && !g.pend[t] && g.tubes[t].length > 0 && !full(g);
-export function tap(g, t) { if (!canTap(g, t)) return false; g.pend[t] = run(g.tubes[t]); g.wait[t] = TIP; g.moves++; return true; }
-
+export const canTap = (g, t) => t === g.tr.n ? g.lever : !g.lock[t] && !g.pend[t] && !full(g) && run(g.tubes[t]) > 0;
+// t = Röhre, oder tr.n für den Richtungshebel
+export function tap(g, t) {
+  if (!canTap(g, t)) return false;
+  if (t === g.tr.n) g.dir = -g.dir; else { g.moves++; g.pend[t] = run(g.tubes[t]); g.wait[t] = TIP; } return true;
+}
 // Bahn um ds (höchstens DS) weiterdrehen; meldet Ereignisse an die Grafik
 export function step(g, ds, ev) {
   const { len, mouth, n } = g.tr, C = g.cups.length;
   for (let i = 0; i < C; i++) {
     const s = (g.ph + i * len / C) % len;
     for (let t = 0; t < n; t++) {
-      const d = (mouth[t] - s + len) % len; if (d >= ds) continue;
+      const d = ((mouth[t] - s) * g.dir + 2 * len) % len; if (d >= ds) continue;
       const m = g.cups[i], a = g.tubes[t];
       if (m) {
         if (!fits(g, t, col(m))) continue;
         a.push(m); g.cups[i] = 0; ev?.('in', t, m);
-        if (a.length === CAP && run(a) === CAP) { g.lock[t] = true; g.done++; const all = a.splice(0); ev?.('lock', t, all); }
+        if (a.length === NEED && a.every(x => col(x) === col(m))) {
+          g.lock[t] = true; g.done++; const all = a.splice(0); ev?.('lock', t, all);
+          if (g.tubes.some(b => b.some(x => x & ICE))) { g.tubes = g.tubes.map(b => b.map(x => x & ~ICE)); ev?.('thaw', t, 0); }
+        }
       } else if (g.pend[t] && g.wait[t] <= 0) {
         g.cups[i] = a.pop(); g.pend[t]--; ev?.('out', t, g.cups[i]);
         if (full(g)) g.pend.fill(0); // Bahn voll: der Rest bleibt in der Röhre
+        for (let k = 0; k < n; k++) if (!g.pend[k]) reveal(g, k, ev);
       }
     }
   }
   for (let t = 0; t < n; t++) if (g.wait[t] > 0) g.wait[t] -= ds;
-  g.ph = (g.ph + ds) % len;
+  g.ph = (g.ph + g.dir * ds + len) % len;
 }
 export const settled = g => !g.pend.some(Boolean) && !g.cups.some(m => m && g.tubes.some((_, t) => fits(g, t, col(m))));
 export const won = g => !g.cups.some(Boolean) && g.tubes.every(a => !a.length);
-export const lost = g => full(g) && settled(g);
-export function rest(g) { let k = 0; while (!settled(g) && k++ < 5000) step(g, DS); return g; }
+export const lost = g => !won(g) && settled(g) && !g.tubes.some((_, t) => canTap(g, t));
+export function rest(g) { let k = 0; while (!settled(g) && k++ < 6000) step(g, DS); return g; }
