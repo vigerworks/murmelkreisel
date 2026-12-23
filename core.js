@@ -64,7 +64,11 @@ export function make(lv, ph = 0) {
   for (let t = 0; t < N; t++) reveal(g, t); return g;
 }
 export const copy = g => ({ ...g, tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), cups: g.cups.slice() });
-export const fits = (g, t, c) => { const a = g.tubes[t]; return !g.lock[t] && !g.pend[t] && a.length < g.cap[t] && (!g.only[t] || g.only[t] === c) && (!a.length || top(a) === c); };
+const takes = (g, t, c) => !g.lock[t] && !g.pend[t] && g.tubes[t].length < g.cap[t] && (!g.only[t] || g.only[t] === c);
+// Passt genau: gleiche Farbe liegt oben, oder leere Röhre mit Farbschloss in dieser Farbe
+const match = (g, t, c) => takes(g, t, c) && (g.tubes[t].length ? top(g.tubes[t]) === c : g.only[t] === c);
+// Eine leere Röhre nimmt die Murmel nur, wenn es nirgends eine genau passende mit Platz gibt
+export const fits = (g, t, c) => match(g, t, c) || (takes(g, t, c) && !g.tubes[t].length && !g.tubes.some((_, i) => match(g, i, c)));
 export const full = g => g.cups.every(Boolean);
 export const canTap = (g, t) => t === g.tr.n ? g.lever : !g.lock[t] && !g.pend[t] && !full(g) && run(g.tubes[t]) > 0;
 // t = Röhre, oder tr.n für den Richtungshebel

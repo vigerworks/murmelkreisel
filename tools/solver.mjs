@@ -39,11 +39,12 @@ export function luck(lv, tries = 150) {
 const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i; i--) { const j = R(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
 // p: s Form, n Röhren, f Farben, c Schalen, e leere Röhren, k3/k5 Zahl kurzer und langer Röhren, hid, ice, lock, d
 export function random(p) {
+  let tight = 0;
   for (;;) {
     const col = mix([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, p.f), bag = mix(col.flatMap(c => [c, c, c, c])); // jede Farbe genau einmal
     const k = mix([...Array(p.k3 || 0).fill(3), ...Array(p.k5 || 0).fill(5), ...Array(p.n - (p.k3 || 0) - (p.k5 || 0)).fill(4)]), t = k.map(() => []), o = k.map(() => 0), order = mix(k.map((_, i) => i));
     const locks = order.filter(i => k[i] > 3).slice(0, p.lock || 0); locks.forEach((i, j) => o[i] = col[j]);
-    const use = order.filter(i => !o[i]).slice(0, p.n - (p.lock || 0) - (p.e || 0)); if (use.reduce((s, i) => s + k[i], 0) < bag.length) throw Error('zu wenig Platz');
+    const use = order.filter(i => !o[i]).slice(0, p.n - (p.lock || 0) - (p.e || 0)); if (use.reduce((s, i) => s + k[i], 0) < bag.length) { if (++tight > 500) throw Error('zu wenig Platz'); continue; }
     for (let i = 0; bag.length; i++) { const a = t[use[i % use.length]]; if (a.length < k[use[i % use.length]]) a.push(bag.pop()); }
     if (t.some(a => a.length > 1 && new Set(a).size === 1)) continue;
     const pos = f => mix(t.flatMap((a, i) => a.map((_, j) => [i, j]).filter(([, j]) => f(j, a))));

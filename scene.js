@@ -12,7 +12,12 @@ export const WORLDS = [
   { name: 'Garten', bg: '#b9cf7a', plate: 'oak', groove: 'moss', rim: 'walnut', env: .75, sun: '#fff6c9', power: 2.6, sky: '#f4ffe0', bits: ['#ffffff', .3, -.25] },
   { name: 'Abend', bg: '#ea7b5a', plate: 'cherry', groove: 'birch', rim: 'ebony', env: .7, sun: '#ffd09a', power: 2.7, sky: '#ffd9c4' },
   { name: 'Winter', bg: '#a9c9e6', plate: 'ash', groove: 'blue', rim: 'slate', env: .8, sun: '#eef6ff', power: 2.3, sky: '#e6f2ff', bits: ['#ffffff', .4, -1.1] },
-  { name: 'Nacht', bg: '#232a5c', plate: 'slate', groove: 'walnut', rim: 'ebony', env: .62, sun: '#cfdcff', power: 1.9, sky: '#8f9fe6', bits: ['#ffe28a', .32, .18] }
+  { name: 'Nacht', bg: '#232a5c', plate: 'slate', groove: 'walnut', rim: 'ebony', env: .62, sun: '#cfdcff', power: 1.9, sky: '#8f9fe6', bits: ['#ffe28a', .32, .18] },
+  { name: 'Meer', bg: '#3fb0c4', plate: 'ash', groove: 'teal', rim: 'blue', env: .8, sun: '#fffbe6', power: 2.5, sky: '#d8fbff', bits: ['#ffffff', .28, .7] },
+  { name: 'Wüste', bg: '#f1c472', plate: 'oak', groove: 'cherry', rim: 'terra', env: .75, sun: '#fff0c0', power: 2.9, sky: '#ffeecb' },
+  { name: 'Nebelwald', bg: '#6d8f86', plate: 'moss', groove: 'oak', rim: 'ebony', env: .8, sun: '#eaf5e8', power: 1.9, sky: '#dcefe6', bits: ['#ffffff', .5, .12] },
+  { name: 'Gletscher', bg: '#d5ecf5', plate: 'blue', groove: 'ash', rim: 'slate', env: .85, sun: '#ffffff', power: 2.3, sky: '#eefaff', bits: ['#ffffff', .4, -1.6] },
+  { name: 'Vulkan', bg: '#5a1f24', plate: 'ebony', groove: 'terra', rim: 'walnut', env: .7, sun: '#ffc49a', power: 2.4, sky: '#ff9a7a', bits: ['#ff8a3c', .34, .9] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -49,6 +54,7 @@ export function makeKit(renderer) {
     birch: std({ map: birch }), cherry: std({ map: cherry }), walnut: std({ map: walnut, roughness: .5 }),
     oak: std({ map: woodTex('#dcb67e', '#93652f', '#f3d9a8') }), ash: std({ map: woodTex('#ece6da', '#b3a58d', '#ffffff') }), moss: std({ map: woodTex('#6f8f45', '#3d5722', '#9dbb6c') }),
     blue: std({ map: woodTex('#4f7fae', '#29507a', '#8bb4d8') }), slate: std({ map: woodTex('#56628c', '#343d63', '#7d89b5') }), ebony: std({ map: woodTex('#33241f', '#160d0a', '#5a4238'), roughness: .45 }),
+    teal: std({ map: woodTex('#2f9a94', '#176862', '#7fd0c6') }), terra: std({ map: woodTex('#b5532c', '#7a2f14', '#e08a58') }),
     bed: std({ map: woodTex('#8d6a4e', '#64452e', '#ab8767'), roughness: .8 }),
     brass: std({ color: '#d9a441', roughness: .3, metalness: .6 }),
     dark: std({ color: '#3a1f12', roughness: .8 }), steel: std({ color: '#cfd3d6', roughness: .25, metalness: .9 }),

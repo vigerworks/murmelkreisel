@@ -11,7 +11,8 @@ const speed = () => TEMPO[save.tempo][1], PACE = 8.5; // Kippen und Rollen laufe
 const HOP = .24;            // Sekunden für einen Sprung zwischen Bahn und Röhre
 
 /* ---------- Spielstand ---------- */
-const KEY = 'murmelkreisel-2', save = { lvl: 1, best: {}, snd: true, sym: false, tempo: 1 };
+const KEY = 'murmelkreisel-3', save = { lvl: 1, best: {}, snd: true, sym: false, tempo: 1, all: false };
+try { const { snd, sym, tempo } = JSON.parse(localStorage.getItem('murmelkreisel-2')) || {}; if (tempo >= 0) Object.assign(save, { snd, sym, tempo }); } catch { } // Einstellungen der Testfassung
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { }
 if (!LEVELS[save.lvl - 1]) save.lvl = 1;
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -123,7 +124,7 @@ addEventListener('resize', () => { if (board) { orient(); dirty = 3; } });
 function start(n) {
   save.lvl = n; keep(); hist = []; sel = -1; const s = make(LEVELS[n - 1]); s.won = []; build(s);
   world(WORLDS[LEVELS[n - 1].w]);
-  $('veil').hidden = true; toast(LEVELS[n - 1].h, 7500); $('bTurn').hidden = !g.lever; hud();
+  $('veil').hidden = true; toast(LEVELS[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[LEVELS[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
 }
 function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.n); snd.lever(); hud(); dirty = 3; }
 function push() { const c = copy(g); c.pend.fill(0); hist.push(c); if (hist.length > 200) hist.shift(); }
@@ -152,7 +153,7 @@ let endT = 0;
 function finish() {
   if (won(g)) {
     over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec) save.best[n] = g.moves; keep(); snd.fanfare(); const last = n === LEVELS.length;
-    card(`<h2>${last ? 'Alle Level geschafft!' : 'Geschafft!'}</h2><p>${g.moves} Züge${rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last ? 1 : n + 1));
+    card(`<h2>${last ? 'Alle 100 Level geschafft!' : n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[LEVELS[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last ? 1 : n + 1));
   } else {
     over = true; snd.nope();
     card(`<h2>${full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? start(save.lvl) : undo());
@@ -196,10 +197,20 @@ addEventListener('keydown', e => {
   else if (e.key === 'z' || e.key === 'Backspace') undo(); else if (e.key === 'w') turn();
 });
 $('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = () => start(save.lvl);
-$('bMenu').onclick = () => { if (over) return; card(`<h2>Testlevel</h2><div id="grid">${LEVELS.map((_, i) => `<button data-a="${i + 1}" class="${i + 1 === save.lvl ? 'cur' : ''}" aria-label="Level ${i + 1}">${i + 1}<small>${save.best[i + 1] ? save.best[i + 1] + ' Züge' : ''}</small></button>`).join('')}</div><div class="row"><button class="alt" data-a="x">Schließen</button></div>`, a => a === 'x' ? close() : start(+a)); };
+// Offen ist ein Level, wenn das vorige gelöst ist; in den Einstellungen lassen sich alle öffnen
+const isOpen = n => save.all || n === 1 || save.best[n] || save.best[n - 1];
+$('bMenu').onclick = () => {
+  if (over) return; const solved = Object.keys(save.best).length; let h = '';
+  LEVELS.forEach((l, i) => {
+    const n = i + 1, b = save.best[n]; if (i % 10 === 0) h += (i ? '</div>' : '') + `<h3>${WORLDS[l.w].name}</h3><div class="grid">`;
+    h += `<button data-a="${n}" class="${n === save.lvl ? 'cur' : b ? 'ok' : ''}" ${isOpen(n) ? '' : 'disabled'} aria-label="Level ${n}${b ? ', gelöst' : isOpen(n) ? '' : ', gesperrt'}">${n}<small>${b ? b + ' Züge' : ''}</small></button>`;
+  });
+  card(`<h2>${solved} von ${LEVELS.length} gelöst</h2><div id="list">${h}</div></div><div class="row"><button class="alt" data-a="x">Schließen</button></div>`, a => a === 'x' ? close() : start(+a));
+  $('card').querySelector('.cur')?.scrollIntoView({ block: 'center' });
+};
 function settings() {
   const o = (k, s) => `<button class="opt" data-a="${k}" aria-pressed="${save[k]}"><span>${s}</span><span>${save[k] ? 'An' : 'Aus'}</span></button>`, tempo = `<button class="opt" data-a="tempo"><span>Tempo der Bahn</span><span>${TEMPO[save.tempo][0]}</span></button>`;
-  card(`<h2>Einstellungen</h2>${tempo}${o('snd', 'Klänge')}${o('sym', 'Symbole auf den Murmeln')}<div class="row"><button class="go" data-a="x">Fertig</button></div>`, a => {
+  card(`<h2>Einstellungen</h2>${tempo}${o('snd', 'Klänge')}${o('sym', 'Symbole auf den Murmeln')}${o('all', 'Alle Level öffnen')}<div class="row"><button class="go" data-a="x">Fertig</button></div>`, a => {
     if (a === 'x') return close(); save[a] = a === 'tempo' ? (save.tempo + 1) % 3 : !save[a]; keep(); snd.sound.on = save.snd; if (a === 'snd') snd.wake();
     board.traverse(m => { if (m.userData.f) kit.look(m, save.sym); }); dirty = 3; settings();
   });

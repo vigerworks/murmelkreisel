@@ -5,7 +5,7 @@
 ## Regeln
 
 - Röhre antippen: Sie kippt, und ihre obersten gleichfarbigen Murmeln rollen nacheinander auf freie Schalen der Bahn. Ein Riegel hält die übrigen zurück.
-- Eine Murmel fällt in die erste Röhre in Rollrichtung, die leer ist oder in der ihre Farbe oben liegt.
+- Eine Murmel sucht zuerst eine Röhre mit Platz, in der ihre Farbe oben liegt (oder eine leere mit passendem Farbschloss). Nur wenn es keine gibt, nimmt sie die nächste leere in Rollrichtung.
 - Jede Farbe gibt es pro Level genau einmal, also vier Murmeln. Liegen sie allein in einer Röhre, ist die Röhre fertig und wird verschlossen.
 - Geht nichts mehr, ist das Level verloren. Züge lassen sich beliebig zurücknehmen.
 
@@ -13,13 +13,13 @@
 
 - Bahnformen: Oval, Kreis, Bohne, Acht mit Brücke
 - Röhren mit 3, 4 oder 5 Plätzen
-- Verdeckte Murmeln (zeigen ihre Farbe erst oben), Eis (taut, sobald eine Röhre fertig ist), Farbschloss (nimmt nur eine Farbe an), Wenden (kehrt die Laufrichtung um, kostet keinen Zug)
-- Welten: Werkstatt, Garten, Abend, Winter, Nacht
+- Verdeckte Murmeln (zeigen ihre Farbe erst oben), Eis (taut, sobald eine Röhre fertig ist), Farbschloss (nimmt nur eine Farbe an)
+- 100 Level in zehn Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
 
-Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `W` wendet, `Z` nimmt zurück.
+Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück.
 
 ## Starten
 
@@ -32,7 +32,7 @@ Danach http://localhost:8000 öffnen.
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 15 Testlevel mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 100 Level mit geprüfter Lösung (erzeugt) |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `game.js` | Ablauf, Eingabe, Oberfläche |
 | `sound.js` | Klänge, live erzeugt |
