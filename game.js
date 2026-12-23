@@ -117,7 +117,7 @@ function build(state) {
   const colors = lv.t.flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z); }
   inTube = g.tubes.map(() => []); 
   const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); return o; };
-  const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = slot(j, g.cap[t]); inTube[t].push(o); };
+  const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
   g.tubes.forEach((a, t) => a.forEach((m, j) => lay(m, t, j))); g.cups.forEach((m, i) => { if (m) add(m).cup = i; });
   g.won.forEach(({ c, t }, k) => { for (let j = 0; j < 4; j++) lay(c + 64 * (1000 + k * 4 + j), t, j); board.userData.tubes[t].userData.ck.visible = true; trophy(c, k, 0); });
   for (const o of balls.values()) o.m.position.copy(target(o));

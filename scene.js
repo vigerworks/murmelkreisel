@@ -46,6 +46,15 @@ function envMap(renderer) {
   const p = new T.PMREMGenerator(renderer), e = p.fromScene(s, .03).texture; p.dispose(); return e;
 }
 
+// Eisblock: dicke weiße Reifkanten, blaues Eis, Risse; in der Mitte bleibt die Murmelfarbe erkennbar
+function iceTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(120,205,255,.1)'; g.fillRect(0, 0, 128, 128);
+  const f = g.createRadialGradient(64, 64, 48, 64, 64, 88); f.addColorStop(0, 'rgba(235,250,255,0)'); f.addColorStop(1, 'rgba(235,250,255,.95)'); g.fillStyle = f; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#1f7fc4'; g.lineWidth = 7; g.strokeRect(1, 1, 126, 126); g.strokeStyle = '#fff'; g.lineWidth = 11; g.strokeRect(9, 9, 110, 110);
+  g.lineCap = 'round'; g.lineWidth = 5; for (const p of [[14, 34, 30, 40, 36, 54], [112, 96, 96, 88, 90, 74]]) { g.beginPath(); g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); g.stroke(); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+}
 export function makeKit(renderer) {
   const env = envMap(renderer);
   const birch = woodTex('#edd3ab', '#b98a55', '#fff0d2'), cherry = woodTex('#b8683d', '#6e3216', '#dd9565'), walnut = woodTex('#5b3422', '#2c150b', '#855138');
@@ -58,7 +67,7 @@ export function makeKit(renderer) {
     bed: std({ map: woodTex('#8d6a4e', '#64452e', '#ab8767'), roughness: .8 }),
     brass: std({ color: '#d9a441', roughness: .3, metalness: .6 }),
     dark: std({ color: '#3a1f12', roughness: .8 }), steel: std({ color: '#cfd3d6', roughness: .25, metalness: .9 }),
-    ice: new T.MeshPhysicalMaterial({ color: '#cdefff', roughness: .12, transparent: true, opacity: .36, flatShading: true, clearcoat: 1 })
+    ice: new T.MeshStandardMaterial({ map: iceTex(), roughness: .25, transparent: true, depthWrite: false, emissive: '#7fd0ff', emissiveIntensity: .05 })
   };
   const swirl = (a, b, c) => tex(canvas(256, 128, (g, w, h) => {
     g.fillStyle = a; g.fillRect(0, 0, w, h);
@@ -84,7 +93,7 @@ export function makeKit(renderer) {
       if (n === 'frage') { g.font = '800 68px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 4); }
     }))
   }));
-  const sph = new T.SphereGeometry(BALL, 32, 20), iceG = new T.IcosahedronGeometry(BALL * 1.27, 1);
+  const sph = new T.SphereGeometry(BALL, 32, 20), iceG = new T.BoxGeometry(.87, .87, .87);
   const up = new T.Vector3(0, .85, .55).normalize().multiplyScalar(BALL * 1.06);
 
   // Murmel = Gruppe (steht) + Kugel (rollt) + Symbol + Eis
@@ -93,7 +102,7 @@ export function makeKit(renderer) {
     m.castShadow = true; m.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
     const s = new T.Sprite(sym[f]); s.position.copy(up); s.scale.setScalar(.5);
     g.add(m, s); g.userData = { f, m, s, hidden: !!(v & HID), ice: null };
-    if (v & ICE) { const i = new T.Mesh(iceG, mat.ice); i.rotation.set(1, 2, 3); i.renderOrder = 2; g.add(i); g.userData.ice = i; }
+    if (v & ICE) { const i = new T.Mesh(iceG, mat.ice); i.renderOrder = 2; g.add(i); g.userData.ice = i; }
     look(g, symbols); return g;
   }
   function look(g, symbols) {
