@@ -7,7 +7,7 @@ import * as snd from './sound.js';
 const $ = i => document.getElementById(i);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEED = 8.5;          // Bahn: Einheiten je Sekunde
-const HOP = .3;             // Sekunden für einen Sprung zwischen Bahn und Röhre
+const HOP = .24;            // Sekunden für einen Sprung zwischen Bahn und Röhre
 const WORLD = ['#8ec7d2', '#f0a98c', '#b9cf7a', '#f4c75b', '#8a5a86'];
 const HELP = [
   'Tippe eine Röhre an: Die obersten gleichen Murmeln rollen auf die Bahn.',
@@ -36,18 +36,18 @@ Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, n
 scene.add(sun, new T.HemisphereLight('#ffffff', '#c98d62', .7));
 const floor = new T.Mesh(new T.PlaneGeometry(90, 90), new T.ShadowMaterial({ opacity: .28 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.8; floor.receiveShadow = true; scene.add(floor);
 
-let g = null, board = null, balls = new Map(), trophies = [], hist = [], over = false, sel = -1, dirty = 3, time = 0, turned = false;
+let fine = 2, g = null, board = null, balls = new Map(), trophies = [], inTube = [], hist = [], over = false, sel = -1, dirty = 3, time = 0, turned = false;
 
 /* ---------- Kamera: so nah wie möglich, Brett ganz im Bild ---------- */
 function camera() {
   const W = innerWidth, H = innerHeight; if (!W || !H || !board) return;
-  gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.setSize(W, H, false);
+  gl.setPixelRatio(Math.min(devicePixelRatio || 1, fine)); gl.setSize(W, H, false);
   turned = H > W * 1.05; board.rotation.y = turned ? -Math.PI / 2 : 0;
   const { hu, hv } = board.userData, x = turned ? hv : hu, z = turned ? hu : hv, small = H < 520, T0 = small ? 60 : 72, B0 = small ? 62 : 88;
   cam.aspect = W / H; cam.setViewOffset(W, H, 0, (B0 - T0) / 2, W, H);
   const el = turned ? 1.22 : 1.1, fy = (H - T0 - B0) / H, dir = new T.Vector3(0, Math.sin(el), Math.cos(el)), v = new T.Vector3();
   const place = (d, c) => { cam.position.copy(dir).multiplyScalar(d); cam.position.z += c; cam.lookAt(0, 0, c); cam.updateMatrixWorld(); };
-  const box = () => { let mx = 0, lo = 9, hi = -9; const t = Math.tan(cam.fov * Math.PI / 360); for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [-.7, 1]) { v.set(a * x, y, b * z).applyMatrix4(cam.matrixWorldInverse); mx = Math.max(mx, Math.abs(v.x / -v.z) / t / cam.aspect); const q = v.y / -v.z / t; lo = Math.min(lo, q); hi = Math.max(hi, q); } return [mx, lo, hi]; };
+  const box = () => { let mx = 0, lo = 9, hi = -9; const t = Math.tan(cam.fov * Math.PI / 360); for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [-.7, 1.4]) { v.set(a * x, y, b * z).applyMatrix4(cam.matrixWorldInverse); mx = Math.max(mx, Math.abs(v.x / -v.z) / t / cam.aspect); const q = v.y / -v.z / t; lo = Math.min(lo, q); hi = Math.max(hi, q); } return [mx, lo, hi]; };
   let a = 5, b = 120, c = 0;
   for (let i = 0; i < 30; i++) { const d = (a + b) / 2; for (let k = 0; k < 3; k++) { place(d, c); const [, lo, hi] = box(); c -= (lo + hi) / 2 * d * Math.tan(cam.fov * Math.PI / 360) / Math.sin(el); } place(d, c); const [mx, lo, hi] = box(); if (mx < .985 && (hi - lo) / 2 < fy) b = d; else a = d; }
   cam.updateProjectionMatrix(); dirty = 3;
@@ -61,46 +61,38 @@ function place(m, x, y, z) { // Ziel setzen und Kugel passend zur Strecke abroll
   if (d > 1e-4) { axis.set(dz / d, 0, -dx / d); spin.setFromAxisAngle(axis, d / BALL); m.userData.m.quaternion.premultiply(spin); }
   p.set(x, y, z);
 }
-function move(o, where) { if (o.where === where) return; o.where = where; o.from.copy(o.m.position); o.k = 0; }
+const IDLE = -.105, UP = .33, ROLL = 160; // Neigung in Ruhe und gekippt (Bogenmaß), Rollbeschleunigung
+// Wechsel zwischen Bahn und Röhre: Der Abstand zum neuen Ort (off) wird in HOP Sekunden abgebaut
+function shift(o) { o.off.copy(o.m.position).sub(target(o)); o.k = 0; }
 function target(o) {
-  const w = o.where;
-  if (w[0] === 'c') { const [x, z] = at(g.tr, g.ph + w.slice(1) * g.tr.len / g.cups.length); return goal.set(x, kit.TY, z); }
-  const [t, j] = w.slice(1).split(',').map(Number); return goal.set(g.tr.u[t], kit.TY, g.tr.side[t] * kit.slotV(j));
+  if (o.cup >= 0) { const [x, z] = at(g.tr, g.ph + o.cup * g.tr.len / g.cups.length); return goal.set(x, kit.CY, z); }
+  const a = board.userData.tubes[o.t].userData.ang; return goal.set(g.tr.u[o.t], kit.MY + Math.sin(a) * o.d, g.tr.side[o.t] * (kit.mouthV + Math.cos(a) * o.d));
 }
-function locate() {
-  g.tubes.forEach((a, t) => { const p = g.pend[t]; a.forEach((m, j) => { const b = balls.get(m); if (b) move(b, 't' + t + ',' + (j >= a.length - p ? 4 - (a.length - j) : j)); }); });
-  g.cups.forEach((m, i) => { const b = m && balls.get(m); if (b) move(b, 'c' + i); });
+// Röhren neigen und Murmeln darin rollen lassen; sie stoßen an Ende, Nachbarn, Riegel und Mündung an
+function roll(dt) {
+  board.userData.tubes.forEach((p, t) => {
+    const u = p.userData, list = inTube[t], pend = g.pend[t]; u.ang += ((pend ? UP : IDLE) - u.ang) * (1 - Math.exp(-dt * 12)); u.q.rotation.x = -u.ang;
+    const held = pend ? list.length - pend : 0; u.gate.visible = held > 0; if (held) u.gate.position.z = kit.slot(held - 1) - .45;
+    const hit = o => { if (Math.abs(o.v) > 5) snd.knock(); o.v *= -.18; };
+    for (const o of list) { o.v += ROLL * -Math.sin(u.ang) * dt; o.d += o.v * dt; }
+    list.forEach((o, j) => { const max = Math.min(kit.slot(0), j ? list[j - 1].d - .9 : 99); if (o.d > max && o.v > 0) { o.d = max; hit(o); } });
+    for (let j = list.length - 1; j >= 0; j--) { const o = list[j], min = j < held ? kit.slot(j) : j === list.length - 1 ? kit.slot(3) : list[j + 1].d + .9; if (o.d < min && o.v < 0) { o.d = min; hit(o); } }
+    if (u.seal > 0 && (u.seal -= dt) <= 0) { u.ck.visible = true; snd.pop(u.n); }
+  });
 }
 function pose(dt) {
-  locate();
   const s = g.tr.len / g.cups.length; board.userData.rings.forEach((r, i) => { const [x, z] = at(g.tr, g.ph + i * s); r.position.x = x; r.position.z = z; });
-  for (const o of balls.values()) {
-    const q = target(o);
-    if (o.k < 1) { o.k = Math.min(1, o.k + dt / HOP); const e = 1 - (1 - o.k) ** 2; place(o.m, o.from.x + (q.x - o.from.x) * e, q.y, o.from.z + (q.z - o.from.z) * e); }
-    else place(o.m, q.x, q.y, q.z);
-    o.m.userData.s.position.copy(upL);
-  }
+  for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
+  for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
 }
-function fly(dt) {
-  for (const f of trophies) {
-    if (f.k >= 1) continue; f.wait -= dt; if (f.wait > 0) continue;
-    f.k = Math.min(1, f.k + dt / (calm ? .15 : .55)); const k = f.k, e = k * k * (3 - 2 * k);
-    place(f.m, f.a.x + (f.b.x - f.a.x) * e, f.a.y + (f.b.y - f.a.y) * e + Math.sin(k * Math.PI) * 2.4, f.a.z + (f.b.z - f.a.z) * e);
-    if (k === 1) { if (f.keep) { f.m.scale.setScalar(.84); snd.pop(f.n); } else board.remove(f.m); }
-  }
-}
+function grow(dt) { for (const f of trophies) if (f.k < 1) { f.wait -= dt; if (f.wait > 0) continue; f.k = Math.min(1, f.k + dt / .35); f.m.scale.setScalar(Math.max(.01, .84 * (1 + 2.2 * (f.k - 1) ** 3 + 1.2 * (f.k - 1) ** 2))); } }
+function trophy(c, k, wait) { const b = kit.marble(c, save.sym), [x, y] = board.userData.bowl(k, board.userData.colors); b.position.set(x, y, 0); b.scale.setScalar(wait ? .01 : .84); b.children.forEach(s => { if (s.isSprite) s.position.copy(upL); }); board.add(b); if (wait) trophies.push({ m: b, k: 0, wait }); }
 
 /* ---------- Ereignisse aus dem Spielkern ---------- */
 function event(e, t, m) {
-  if (e === 'out') snd.tick();
-  if (e === 'in') snd.clack();
-  if (e === 'lock') {
-    const n = g.done - 1, all = board.userData.colors, [x, y] = board.userData.bowl(n, all);
-    m.forEach((id, j) => {
-      const o = balls.get(id); balls.delete(id);
-      trophies.push({ m: o.m, a: new T.Vector3(g.tr.u[t], kit.TY, g.tr.side[t] * kit.slotV(j)), b: new T.Vector3(x, y, 0), k: 0, wait: HOP + (3 - j) * .07, keep: j === 0, n });
-    });
-  }
+  if (e === 'out') { const o = inTube[t].pop(); o.cup = g.cups.indexOf(m); shift(o); snd.tick(); }
+  if (e === 'in') { const o = balls.get(m); o.cup = -1; o.t = t; o.d = 0; o.v = 4; inTube[t].push(o); shift(o); snd.clack(); }
+  if (e === 'lock') { const u = board.userData.tubes[t].userData; u.seal = .75; u.n = g.done; g.won = [...g.won, { c: m[0] & 15, t }]; trophy(m[0] & 15, g.done - 1, .75); }
 }
 
 /* ---------- Ablauf ---------- */
@@ -108,10 +100,12 @@ function build(state) {
   if (board) { scene.remove(board); board.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
   const lv = LEVELS[save.lvl - 1]; g = state; board = kit.table(lv.t.length, lv.c); scene.add(board); balls = new Map(); trophies = []; over = false;
   const colors = lv.t.flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) board.userData.dim(board.userData.bowl(k, colors)[0]);
-  const add = m => { const b = kit.marble(m & 15, save.sym); board.add(b); const o = { m: b, where: '', from: new T.Vector3(), k: 1 }; balls.set(m, o); return o; };
-  g.tubes.forEach(a => a.forEach(add)); g.cups.forEach(m => m && add(m)); locate();
-  for (const o of balls.values()) { o.k = 1; o.m.position.copy(target(o)); }
-  g.won?.forEach((c, k) => { const b = kit.marble(c, save.sym), [x, y] = board.userData.bowl(k, colors); b.position.set(x, y, 0); b.scale.setScalar(.84); board.add(b); });
+  inTube = g.tubes.map(() => []); board.userData.tubes.forEach(p => p.userData.ang = IDLE);
+  const add = m => { const b = kit.marble(m & 15, save.sym); board.add(b); const o = { m: b, cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(m, o); return o; };
+  const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = kit.slot(j); inTube[t].push(o); };
+  g.tubes.forEach((a, t) => a.forEach((m, j) => lay(m, t, j))); g.cups.forEach((m, i) => { if (m) add(m).cup = i; });
+  g.won.forEach(({ c, t }, k) => { for (let j = 0; j < 4; j++) lay(c + 16 * (1000 + k * 4 + j), t, j); board.userData.tubes[t].userData.ck.visible = true; trophy(c, k, 0); });
+  for (const o of balls.values()) o.m.position.copy(target(o));
   camera(); orient(); pose(0); hud();
 }
 function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.traverse(o => { if (o.isSprite) o.position.copy(upL); }); }
@@ -136,7 +130,6 @@ function hud() {
   $('lvl').textContent = 'Level ' + save.lvl; const n = g.cups.filter(Boolean).length, C = g.cups.length;
   $('pips').innerHTML = g.cups.map((_, i) => `<i class="${i < n ? 'f' : ''}"></i>`).join(''); $('track').classList.toggle('warn', n >= C - 1);
   $('track').setAttribute('aria-label', `${n} von ${C} Schalen auf der Bahn belegt`); $('bUndo').disabled = !hist.length;
-  board.userData.tubes.forEach((q, t) => q.userData.ck.visible = g.lock[t]);
 }
 let tt; function toast(s, ms = 2500) { clearTimeout(tt); const e = $('toast'); if (!s) return e.classList.remove('show'); e.textContent = s; e.classList.add('show'); tt = setTimeout(() => e.classList.remove('show'), ms); }
 function card(html, on) { $('card').innerHTML = html; $('veil').hidden = false; toast(''); $('card').onclick = e => { const b = e.target.closest('[data-a]'); if (b) on(b.dataset.a); }; $('card').focus(); }
@@ -153,26 +146,28 @@ function finish() {
   }
 }
 function advance(dt) {
-  time += dt; const before = g.done;
-  if (!over && (g.cups.some(Boolean) || g.pend.some(Boolean))) {
-    let ds = SPEED * dt, ch = false; const ev = (e, t, m) => { ch = true; if (e === 'lock') g.won = [...g.won, m[0] & 15]; event(e, t, m); };
+  time += dt;
+  if (!over) { // die Bahn dreht immer
+    let ds = SPEED * dt, ch = false; const ev = (e, t, m) => { ch = true; event(e, t, m); };
     while (ds > 1e-6) { const d = Math.min(DS, ds); step(g, d, ev); ds -= d; } if (ch) hud();
-    if (before !== g.done || ch) endT = 0;
+    if (ch) endT = 0;
   }
-  pose(dt); fly(dt);
+  pose(dt); grow(dt);
   for (let i = glows.length - 1; i >= 0; i--) { const w = glows[i]; w.userData.k -= dt * 2.5; w.material.opacity = Math.max(0, w.userData.k) * .6; if (w.userData.k <= 0) glows.splice(i, 1); }
   if (sel >= 0 && !glows.length) { const w = board.userData.tubes[sel].userData.glow; w.material.color.set('#12cfff'); w.material.opacity = .4; }
-  if (!over && (won(g) || lost(g))) { endT += dt; if (endT > 1.1) { endT = 0; finish(); } } else endT = 0;
+  if (!over && (won(g) || lost(g))) { endT += dt; if (endT > 1.6) { endT = 0; finish(); } } else endT = 0;
 }
-const active = () => !over && (g.cups.some(Boolean) || g.pend.some(Boolean) || won(g)) || trophies.some(f => f.k < 1) || glows.length || [...balls.values()].some(o => o.k < 1);
-let prev = 0; const manual = !!window.handbetrieb;
+const active = () => $('veil').hidden;
+let prev = 0, slow = 0, cnt = 0; const manual = !!window.handbetrieb;
 function frame(t) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (t - prev) / 1000); prev = t; if (manual) return;
+  requestAnimationFrame(frame); const dt = Math.min(.05, (t - prev) / 1000); if (manual) return;
+  // Zu langsam (unter ca. 35 Bildern je Sekunde)? Dann Auflösung stufenweise senken, weil die Bahn dauernd läuft
+  if (t - prev < 250) { slow += t - prev; if (++cnt === 90) { if (slow / cnt > 28 && fine > .8) { fine = Math.min(fine, devicePixelRatio || 1) * .75; camera(); } slow = cnt = 0; } } prev = t;
   if (active()) dirty = 3; if (dirty > 0) { dirty--; advance(dt); gl.render(scene, cam); }
 }
 
 /* ---------- Eingabe ---------- */
-const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -.45), hit = new T.Vector3();
+const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -.8), hit = new T.Vector3();
 function pick(e) {
   ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); if (!ray.ray.intersectPlane(plane, hit)) return -1;
   board.worldToLocal(hit); const { tr } = g, v = hit.z;
@@ -200,4 +195,4 @@ function settings() {
 $('bSet').onclick = () => { if (!over) settings(); };
 
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
-if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press, start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const v = new T.Vector3(g.tr.u[t], .45, g.tr.side[t] * kit.slotV(1)); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, LEVELS };
+if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press, start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const v = new T.Vector3(g.tr.u[t], .8, g.tr.side[t] * (kit.mouthV + kit.slot(1))); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, LEVELS };

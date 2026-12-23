@@ -1,5 +1,6 @@
 // Spielregeln ohne Grafik. Eine Murmel ist eine Zahl: Farbe (Bits 0-3) + 16 * laufende Nummer.
 export const CAP = 4, R = 1.35, DS = .2;
+export const TIP = 3.8; // so weit läuft die Bahn, bis eine angetippte Röhre gekippt ist
 export const col = m => m & 15;
 
 // Bahn: zwei Geraden (Länge 2L) und zwei Halbkreise (Radius R). s läuft von 0 bis len.
@@ -25,15 +26,15 @@ export function at(tr, s, off = 0) {
 // Level: { t: Röhren (unten → oben, Farben), c: Anzahl Schalen auf der Bahn }
 export function make(lv, ph = 0) {
   let id = 0;
-  return { tr: track(lv.t.length), tubes: lv.t.map(a => a.map(c => c + 16 * ++id)), lock: lv.t.map(() => false), pend: lv.t.map(() => 0), cups: Array(lv.c).fill(0), ph, done: 0, moves: 0 };
+  return { tr: track(lv.t.length), tubes: lv.t.map(a => a.map(c => c + 16 * ++id)), lock: lv.t.map(() => false), pend: lv.t.map(() => 0), wait: lv.t.map(() => 0), cups: Array(lv.c).fill(0), ph, done: 0, moves: 0 };
 }
-export const copy = g => ({ ...g, tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), cups: g.cups.slice() });
+export const copy = g => ({ ...g, tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), cups: g.cups.slice() });
 export const top = a => a.length ? col(a[a.length - 1]) : 0;
 export const run = a => { let k = 0; const c = top(a); while (k < a.length && col(a[a.length - 1 - k]) === c) k++; return k; };
 export const fits = (g, t, c) => { const a = g.tubes[t]; return !g.lock[t] && !g.pend[t] && a.length < CAP && (!a.length || top(a) === c); };
 export const full = g => g.cups.every(Boolean);
 export const canTap = (g, t) => !g.lock[t] && !g.pend[t] && g.tubes[t].length > 0 && !full(g);
-export function tap(g, t) { if (!canTap(g, t)) return false; g.pend[t] = run(g.tubes[t]); g.moves++; return true; }
+export function tap(g, t) { if (!canTap(g, t)) return false; g.pend[t] = run(g.tubes[t]); g.wait[t] = TIP; g.moves++; return true; }
 
 // Bahn um ds (höchstens DS) weiterdrehen; meldet Ereignisse an die Grafik
 export function step(g, ds, ev) {
@@ -47,12 +48,13 @@ export function step(g, ds, ev) {
         if (!fits(g, t, col(m))) continue;
         a.push(m); g.cups[i] = 0; ev?.('in', t, m);
         if (a.length === CAP && run(a) === CAP) { g.lock[t] = true; g.done++; const all = a.splice(0); ev?.('lock', t, all); }
-      } else if (g.pend[t]) {
+      } else if (g.pend[t] && g.wait[t] <= 0) {
         g.cups[i] = a.pop(); g.pend[t]--; ev?.('out', t, g.cups[i]);
         if (full(g)) g.pend.fill(0); // Bahn voll: der Rest bleibt in der Röhre
       }
     }
   }
+  for (let t = 0; t < n; t++) if (g.wait[t] > 0) g.wait[t] -= ds;
   g.ph = (g.ph + ds) % len;
 }
 export const settled = g => !g.pend.some(Boolean) && !g.cups.some(m => m && g.tubes.some((_, t) => fits(g, t, col(m))));

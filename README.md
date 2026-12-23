@@ -6,7 +6,8 @@
 
 - Röhre antippen: Ihre obersten gleichfarbigen Murmeln rollen nacheinander auf freie Schalen der Rundbahn.
 - Eine Murmel fällt in die erste Röhre in Rollrichtung, die leer ist oder in der ihre Farbe oben liegt.
-- Vier gleiche Murmeln in einer Röhre: Die Reihe wandert in die Mitte, die Röhre wird verkorkt.
+- Vier gleiche Murmeln in einer Röhre: Die Röhre ist fertig und wird sichtbar gefüllt verschlossen, in der Mitte erscheint eine Murmel als Fortschritt.
+- Die Bahn dreht immer. Zum Ausgeben kippt die Röhre an, ein Riegel hält die übrigen Murmeln zurück.
 - Sind alle Schalen belegt und nichts passt mehr, ist das Level verloren. Züge lassen sich zurücknehmen.
 
 ## Starten
