@@ -5,7 +5,7 @@
 ## Regeln
 
 - Röhre antippen: Sie kippt, und ihre obersten gleichfarbigen Murmeln rollen nacheinander auf freie Schalen der Bahn. Ein Riegel hält die übrigen zurück.
-- Eine Murmel sucht zuerst eine Röhre mit Platz, in der ihre Farbe oben liegt (oder eine leere mit passendem Farbschloss). Nur wenn es keine gibt, nimmt sie die nächste leere in Rollrichtung.
+- Eine Murmel sucht zuerst eine Röhre mit Platz, in der ihre Farbe oben liegt (oder eine leere mit passendem Farbschloss). Sonst nimmt sie die nächste leere Röhre in Rollrichtung, zuerst mit mindestens 4 Plätzen und nur zur Not eine mit 3.
 - Jede Farbe gibt es pro Level genau einmal, also vier Murmeln. Liegen sie allein in einer Röhre, ist die Röhre fertig und wird verschlossen.
 - Geht nichts mehr, ist das Level verloren. Züge lassen sich beliebig zurücknehmen.
 
@@ -14,6 +14,7 @@
 - Bahnformen: Oval, Kreis, Bohne, Acht mit Brücke
 - Röhren mit 3, 4 oder 5 Plätzen
 - Verdeckte Murmeln (zeigen ihre Farbe erst oben), Eis (taut, sobald eine Röhre fertig ist), Farbschloss (nimmt nur eine Farbe an)
+- 3 bis 9 Plätze auf der Bahn. Etwa jedes dritte Level startet ohne freie Röhre, dann dient die Bahn als Ablage
 - 100 Level in zehn Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 

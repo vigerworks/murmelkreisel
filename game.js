@@ -11,8 +11,11 @@ const speed = () => TEMPO[save.tempo][1], PACE = 8.5; // Kippen und Rollen laufe
 const HOP = .24;            // Sekunden für einen Sprung zwischen Bahn und Röhre
 
 /* ---------- Spielstand ---------- */
-const KEY = 'murmelkreisel-3', save = { lvl: 1, best: {}, snd: true, sym: false, tempo: 1, all: false };
-try { const { snd, sym, tempo } = JSON.parse(localStorage.getItem('murmelkreisel-2')) || {}; if (tempo >= 0) Object.assign(save, { snd, sym, tempo }); } catch { } // Einstellungen der Testfassung
+const KEY = 'murmelkreisel-4', save = { lvl: 1, open: 1, best: {}, snd: true, sym: false, tempo: 1, all: false };
+try { // Einstellungen und freigeschaltete Level aus der vorigen Levelfassung übernehmen, Bestwerte nicht
+  const { snd, sym, tempo, all, lvl, best } = JSON.parse(localStorage.getItem('murmelkreisel-3')) || {};
+  if (best) Object.assign(save, { snd, sym, tempo, all, lvl, open: Math.min(LEVELS.length, Math.max(1, ...Object.keys(best).map(n => +n + 1))) });
+} catch { }
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { }
 if (!LEVELS[save.lvl - 1]) save.lvl = 1;
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -141,7 +144,7 @@ function flash(t, color) { const w = board.userData.tubes[t].userData.glow; w.ma
 
 function hud() {
   $('lvl').textContent = 'Level ' + save.lvl; const n = g.cups.filter(Boolean).length, C = g.cups.length;
-  $('pips').innerHTML = g.cups.map((_, i) => `<i class="${i < n ? 'f' : ''}"></i>`).join(''); $('track').classList.toggle('warn', n >= C - 1);
+  $('pips').innerHTML = g.cups.map((_, i) => `<i class="${i < n ? 'f' : ''}"></i>`).join(''); $('track').classList.toggle('warn', n >= C - 1); $('pips').className = C > 6 ? 'many' : '';
   $('track').setAttribute('aria-label', `${n} von ${C} Schalen auf der Bahn belegt`); $('bUndo').disabled = !hist.length;
   board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('bTurn').classList.toggle('on', g.dir < 0);
 }
@@ -152,7 +155,7 @@ const close = () => { $('veil').hidden = true; };
 let endT = 0;
 function finish() {
   if (won(g)) {
-    over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec) save.best[n] = g.moves; keep(); snd.fanfare(); const last = n === LEVELS.length;
+    over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec) save.best[n] = g.moves; save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length;
     card(`<h2>${last ? 'Alle 100 Level geschafft!' : n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[LEVELS[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last ? 1 : n + 1));
   } else {
     over = true; snd.nope();
@@ -198,7 +201,7 @@ addEventListener('keydown', e => {
 });
 $('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = () => start(save.lvl);
 // Offen ist ein Level, wenn das vorige gelöst ist; in den Einstellungen lassen sich alle öffnen
-const isOpen = n => save.all || n === 1 || save.best[n] || save.best[n - 1];
+const isOpen = n => save.all || n <= save.open;
 $('bMenu').onclick = () => {
   if (over) return; const solved = Object.keys(save.best).length; let h = '';
   LEVELS.forEach((l, i) => {
