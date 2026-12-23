@@ -28,6 +28,12 @@ Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück.
 
 Danach http://localhost:8000 öffnen.
 
+## Als App
+
+Im Browser öffnen, dann in den Einstellungen des Spiels „Als App installieren“ (Chrome, Edge) oder im Browsermenü „Zum Startbildschirm hinzufügen“. Läuft danach auch offline.
+
+Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen installierte Apps das Update nicht.
+
 ## Dateien
 
 | Datei | Inhalt |
@@ -36,6 +42,8 @@ Danach http://localhost:8000 öffnen.
 | `levels.js` | 100 Level mit geprüfter Lösung (erzeugt) |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `game.js` | Ablauf, Eingabe, Oberfläche |
+| `app.js`, `manifest.webmanifest`, `icons/` | Installation als App |
+| `sw.js` | Offline-Speicher, erzeugt mit `tools/sw.mjs` |
 | `sound.js` | Klänge, live erzeugt |
 | `three.module.min.js` | three.js r186 (MIT), gekürzt mit `tools/three.sh` |
 | `tools/solver.mjs` | Löser, Zeitprüfung, Schwierigkeitsmaß |

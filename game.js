@@ -3,6 +3,7 @@ import { T, makeKit, BALL, WORLDS } from './scene.js';
 import { DS, at, make, copy, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, run } from './core.js';
 import { LEVELS } from './levels.js';
 import * as snd from './sound.js';
+import * as app from './app.js';
 
 const $ = i => document.getElementById(i);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -213,12 +214,13 @@ $('bMenu').onclick = () => {
 };
 function settings() {
   const o = (k, s) => `<button class="opt" data-a="${k}" aria-pressed="${save[k]}"><span>${s}</span><span>${save[k] ? 'An' : 'Aus'}</span></button>`, tempo = `<button class="opt" data-a="tempo"><span>Tempo der Bahn</span><span>${TEMPO[save.tempo][0]}</span></button>`;
-  card(`<h2>Einstellungen</h2>${tempo}${o('snd', 'Klänge')}${o('sym', 'Symbole auf den Murmeln')}${o('all', 'Alle Level öffnen')}<div class="row"><button class="go" data-a="x">Fertig</button></div>`, a => {
-    if (a === 'x') return close(); save[a] = a === 'tempo' ? (save.tempo + 1) % 3 : !save[a]; keep(); snd.sound.on = save.snd; if (a === 'snd') snd.wake();
+  card(`<h2>Einstellungen</h2>${tempo}${o('snd', 'Klänge')}${o('sym', 'Symbole auf den Murmeln')}${o('all', 'Alle Level öffnen')}${app.installable() ? '<button class="opt" data-a="app"><span>Als App installieren</span><span>Los</span></button>' : ''}<div class="row"><button class="go" data-a="x">Fertig</button></div>`, a => {
+    if (a === 'x') return close(); if (a === 'app') { close(); return app.install(); } save[a] = a === 'tempo' ? (save.tempo + 1) % 3 : !save[a]; keep(); snd.sound.on = save.snd; if (a === 'snd') snd.wake();
     board.traverse(m => { if (m.userData.f) kit.look(m, save.sym); }); dirty = 3; settings();
   });
 }
 $('bSet').onclick = () => { if (!over) settings(); };
 
+app.offline(() => toast('Eine neue Version ist geladen. Sie startet beim nächsten Öffnen.', 5000));
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
 if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = g.tr.tubes[t], d = slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, LEVELS };

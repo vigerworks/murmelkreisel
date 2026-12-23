@@ -1,1 +1,1 @@
-{ "name": "murmelkreisel", "private": true, "type": "module", "scripts": { "levels": "node tools/gen.mjs", "test": "node tools/pruefen.mjs" } }
+{ "name": "murmelkreisel", "private": true, "type": "module", "scripts": { "levels": "node tools/gen.mjs", "test": "node tools/pruefen.mjs", "app": "node tools/sw.mjs" } }
