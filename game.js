@@ -58,9 +58,9 @@ function camera() {
   cam.aspect = W / H; cam.setViewOffset(W, H, 0, (B0 - T0) / 2, W, H);
   const el = turned ? 1.22 : 1.1, fy = (H - T0 - B0) / H, dir = new T.Vector3(0, Math.sin(el), Math.cos(el)), v = new T.Vector3();
   const place = (d, c) => { cam.position.copy(dir).multiplyScalar(d); cam.position.z += c; cam.lookAt(0, 0, c); cam.updateMatrixWorld(); };
-  const box = () => { let mx = 0, lo = 9, hi = -9; const t = Math.tan(cam.fov * Math.PI / 360); for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [-.7, 1.4]) { v.set(a * x, y, b * z).applyMatrix4(cam.matrixWorldInverse); mx = Math.max(mx, Math.abs(v.x / -v.z) / t / cam.aspect); const q = v.y / -v.z / t; lo = Math.min(lo, q); hi = Math.max(hi, q); } return [mx, lo, hi]; };
+  const box = () => { let mx = 0, lo = 9, hi = -9; const t = Math.tan(cam.fov * Math.PI / 360); for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [-.6, 1.1]) { v.set(a * x, y, b * z).applyMatrix4(cam.matrixWorldInverse); mx = Math.max(mx, Math.abs(v.x / -v.z) / t / cam.aspect); const q = v.y / -v.z / t; lo = Math.min(lo, q); hi = Math.max(hi, q); } return [mx, lo, hi]; };
   let a = 5, b = 120, c = 0;
-  for (let i = 0; i < 30; i++) { const d = (a + b) / 2; for (let k = 0; k < 3; k++) { place(d, c); const [, lo, hi] = box(); c -= (lo + hi) / 2 * d * Math.tan(cam.fov * Math.PI / 360) / Math.sin(el); } place(d, c); const [mx, lo, hi] = box(); if (mx < .985 && (hi - lo) / 2 < fy) b = d; else a = d; }
+  for (let i = 0; i < 30; i++) { const d = (a + b) / 2; for (let k = 0; k < 3; k++) { place(d, c); const [, lo, hi] = box(); c -= (lo + hi) / 2 * d * Math.tan(cam.fov * Math.PI / 360) / Math.sin(el); } place(d, c); const [mx, lo, hi] = box(); if (mx < .99 && (hi - lo) / 2 < fy) b = d; else a = d; }
   cam.updateProjectionMatrix(); dirty = 3;
 }
 addEventListener('resize', camera);
@@ -98,8 +98,8 @@ function pose(dt) {
   for (const o of melting) { o.s -= dt * 2.2; o.m.scale.setScalar(Math.max(.01, o.s)); if (o.s <= 0) { o.m.parent?.remove(o.m); melting.delete(o); } }
   for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
 }
-function grow(dt) { for (const f of trophies) if (f.k < 1) { f.wait -= dt; if (f.wait > 0) continue; f.k = Math.min(1, f.k + dt / .35); f.m.scale.setScalar(Math.max(.01, .84 * (1 + 2.2 * (f.k - 1) ** 3 + 1.2 * (f.k - 1) ** 2))); } }
-function trophy(c, k, wait) { const b = kit.marble(c, save.sym), [x, y, z] = board.userData.bowl(k, board.userData.colors); b.position.set(x, y, z); b.scale.setScalar(wait ? .01 : .84); b.children.forEach(s => { if (s.isSprite) s.position.copy(upL); }); board.add(b); if (wait) trophies.push({ m: b, k: 0, wait }); }
+function grow(dt) { for (const f of trophies) if (f.k < 1) { f.wait -= dt; if (f.wait > 0) continue; f.k = Math.min(1, f.k + dt / .35); f.m.scale.setScalar(Math.max(.01, .78 * (1 + 2.2 * (f.k - 1) ** 3 + 1.2 * (f.k - 1) ** 2))); } }
+function trophy(c, k, wait) { const b = kit.marble(c, save.sym), [x, y, z] = board.userData.bowl(k, board.userData.colors); b.position.set(x, y, z); b.scale.setScalar(wait ? .01 : .78); b.children.forEach(s => { if (s.isSprite) s.position.copy(upL); }); board.add(b); if (wait) trophies.push({ m: b, k: 0, wait }); }
 
 /* ---------- Ereignisse aus dem Spielkern ---------- */
 function event(e, t, m) {
@@ -123,7 +123,7 @@ function build(state) {
   for (const o of balls.values()) o.m.position.copy(target(o));
   camera(); orient(); pose(0); hud();
 }
-function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.traverse(o => { if (o.isSprite) o.position.copy(upL); }); }
+function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.traverse(o => { if (o.isSprite) { o.position.copy(upL); if (o.userData.turn) o.position.applyAxisAngle(Y, -o.userData.turn); } }); }
 addEventListener('resize', () => { if (board) { orient(); dirty = 3; } });
 function start(n) {
   save.lvl = n; keep(); hist = []; sel = -1; const s = make(LEVELS[n - 1]); s.won = []; build(s);
@@ -136,7 +136,7 @@ function press(t) {
   if (over || t < 0) return; snd.wake();
   if (g.pend[t] || g.lock[t]) return;
   if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(full(g) ? 'Die Bahn ist voll.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
-  push();
+  push(); toast('');
   tap(g, t); flash(t, '#12cfff'); if (navigator.vibrate) try { navigator.vibrate(8); } catch { } hud();
 }
 function undo() { if (!hist.length) return; $('veil').hidden = true; const m = g.moves; build(hist.pop()); g.moves = m; hud(); snd.tick(); }
@@ -189,7 +189,7 @@ const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -.8),
 function pick(e) {
   ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); if (!ray.ray.intersectPlane(plane, hit)) return -1;
   board.worldToLocal(hit); let b = -1, best = 1.15;
-  g.tr.tubes.forEach((m, i) => { const x = hit.x - m.x, z = hit.z - m.z, a = x * m.dx + z * m.dz, q = Math.abs(x * m.dz - z * m.dx); if (a > -.35 && a < tubeLen(g.cap[i]) + 1.3 && q < best) { best = q; b = i; } }); return b;
+  g.tr.tubes.forEach((m, i) => { const x = hit.x - m.x, z = hit.z - m.z, l = tubeLen(g.cap[i]), a = Math.min(l, Math.max(.3, x * m.dx + z * m.dz)), q = Math.hypot(x - m.dx * a, z - m.dz * a); if (q < best) { best = q; b = i; } }); return b;
 }
 function unsel() { if (sel >= 0) board.userData.tubes[sel].userData.glow.material.opacity = 0; sel = -1; dirty = 3; }
 $('view').addEventListener('pointerdown', e => { unsel(); press(pick(e)); });

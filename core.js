@@ -8,26 +8,28 @@ export const slot = (j, cap) => .52 + (cap - 1 - j) * .9, tubeLen = cap => slot(
 
 /* ---------- Bahnformen ----------
    path(p): Mittellinie für p = 0..1 als [x, z, Höhe]; tubes: [p, Richtung x, Richtung z]; bowl: Plätze der Fortschrittsmurmeln */
-const PITCH = { 4: 3.2, 6: 2.9, 8: 2.7, 10: 2.5, 12: 2.3 };
+// Die Röhren stehen schräg (LEAN Grad), damit im Hochformat Breite und Höhe ausgenutzt werden
+const PITCH = { 4: 2.8, 6: 2.5, 8: 2.15, 10: 1.9, 12: 1.8 }, LEAN = { 4: 46, 6: 50, 8: 50, 10: 48, 12: 44 }, rad = Math.PI / 180;
 function oval(n, bend = 0) {
-  const R = 1.35, h = n / 2, L = h * PITCH[n] / 2, bow = Math.PI * R, len = 4 * L + 2 * bow, f = x => bend * (Math.cos(x / (L + R) * Math.PI / 2) - .5);
+  const R = 1.2, h = n / 2, L = h * PITCH[n] / 2, bow = Math.PI * R, len = 4 * L + 2 * bow, f = x => bend * (Math.cos(x / (L + R) * Math.PI / 2) - .5);
   const raw = s => {
     if (s < 2 * L) return [s - L, R]; s -= 2 * L; if (s < bow) return [L + Math.sin(s / R) * R, Math.cos(s / R) * R];
     s -= bow; if (s < 2 * L) return [L - s, -R]; s -= 2 * L; return [-L - Math.sin(s / R) * R, -Math.cos(s / R) * R];
   };
-  const tubes = Array.from({ length: n }, (_, i) => { const right = i < h, k = right ? i : n - 1 - i, u = -L + (k + .5) * PITCH[n]; return [(right ? u + L : 2 * L + bow + L - u) / len, 0, right ? 1 : -1]; });
+  const tubes = Array.from({ length: n }, (_, i) => { const right = i < h, k = right ? i : n - 1 - i, u = -L + (k + .5) * PITCH[n]; const v = right ? 1 : -1, a = LEAN[n] * rad; return [(right ? u + L : 2 * L + bow + L - u) / len, -v * Math.sin(a), v * Math.cos(a)]; });
   return { path: p => { const [x, z] = raw(p * len); return [x, z + f(x), 0]; }, tubes, bowl: (k, all) => { const x = (k - (all - 1) / 2) * Math.min(1.05, (2 * L + .3) / Math.max(1, all - 1)); return [x, f(x)]; } };
 }
 function kreis(n) {
-  const R = { 6: 2.35, 8: 2.7, 10: 3.2 }[n];
-  return { path: p => [Math.sin(p * 2 * Math.PI) * R, Math.cos(p * 2 * Math.PI) * R, 0], tubes: Array.from({ length: n }, (_, i) => { const p = (i + .5) / n, a = p * 2 * Math.PI; return [p, Math.sin(a), Math.cos(a)]; }), bowl: (k, all) => { const a = k / all * 2 * Math.PI, r = all > 1 ? Math.min(R - 1.25, .62 / Math.sin(Math.PI / Math.max(3, all))) : 0; return [Math.sin(a) * r, Math.cos(a) * r]; } };
+  const R = { 6: 2.2, 8: 2.5, 10: 3 }[n];
+  const dir = a => { const sx = Math.sin(a) < 0 ? -1 : 1, sz = Math.cos(a) < 0 ? -1 : 1, near = Math.asin(Math.abs(Math.sin(a))) / rad, f = near > 45 ? 90 : Math.min(74, near + 50); return [sx * Math.sin(f * rad), f === 90 ? 0 : sz * Math.cos(f * rad)]; }; // zur Längsachse geneigt
+  return { path: p => [Math.sin(p * 2 * Math.PI) * R, Math.cos(p * 2 * Math.PI) * R, 0], tubes: Array.from({ length: n }, (_, i) => { const p = (i + .5) / n, a = p * 2 * Math.PI; return [p, ...dir(a)]; }), bowl: (k, all) => { const a = k / all * 2 * Math.PI, r = all > 1 ? Math.min(R - 1.25, .62 / Math.sin(Math.PI / Math.max(3, all))) : 0; return [Math.sin(a) * r, Math.cos(a) * r]; } };
 }
 function acht() { // liegende Acht, ein Ast läuft über eine Brücke
-  const A = 7, B = 2.05, q = [1.05, .6], t = [...q.slice().reverse(), ...q.map(a => Math.PI - a), ...q.slice().reverse().map(a => Math.PI + a), ...q.map(a => 2 * Math.PI - a)];
-  const up = d => { const k = Math.min(1, Math.max(0, (3.5 - Math.abs(d)) / 2.4)); return 1.3 * k * k * (3 - 2 * k); };
-  return { path: p => { const a = p * 2 * Math.PI, x = A * Math.cos(a), z = B * Math.sin(2 * a); return [x, z, p > .1 && p < .4 ? up(Math.hypot(x, z)) : 0]; }, tubes: t.map(a => [a / 2 / Math.PI, 0, Math.sign(Math.sin(2 * a))]), bowl: (k) => [(k % 2 ? 1 : -1) * (3.05 + (k >> 1) * .84), 0] };
+  const A = 6.4, B = 1.95, q = [.95, .45], lean = 40 * rad, t = [...q.slice().reverse(), ...q.map(a => Math.PI - a), ...q.slice().reverse().map(a => Math.PI + a), ...q.map(a => 2 * Math.PI - a)];
+  const up = d => { const k = Math.min(1, Math.max(0, (3.25 - Math.abs(d)) / 2.15)); return 1.3 * k * k * (3 - 2 * k); };
+  return { path: p => { const a = p * 2 * Math.PI, x = A * Math.cos(a), z = B * Math.sin(2 * a); return [x, z, p > .1 && p < .4 ? up(Math.hypot(x, z)) : 0]; }, tubes: t.map(a => { const c = Math.cos(a); return [a / 2 / Math.PI, Math.sign(c) * (Math.abs(c) < .75 ? -1 : 1) * Math.sin(lean), Math.sign(Math.sin(2 * a)) * Math.cos(lean)]; }), bowl: (k) => [(k % 2 ? 1 : -1) * (2.75 + (k >> 1) * .78), 0] };
 }
-const SHAPES = { oval: n => oval(n), bohne: n => oval(n, 1.7), kreis, acht };
+const SHAPES = { oval: n => oval(n), bohne: n => oval(n, 1.3), kreis, acht };
 
 const cache = {};
 export function track(shape, n) {
@@ -39,7 +41,9 @@ export function track(shape, n) {
   const tr = { shape, n, len, T, M, bowl: def.bowl };
   tr.tubes = def.tubes.map(([p, dx, dz]) => {
     const f = p * N, i = Math.floor(f), s = S[i] + (S[i + 1] - S[i]) * (f - i), [x, z] = at(tr, s), [nx, nz] = normal(tr, s), c = nx * dx + nz * dz;
-    return { s, dx, dz, side: Math.sign(c), x: x + dx * EDGE / Math.abs(c), z: z + dz * EDGE / Math.abs(c) };
+    // wide, off: Breite und Versatz der Öffnung im Bahnrand, weil die Röhre schräg ankommt
+    const along = (nz * dx - nx * dz) / Math.abs(c);
+    return { s, wide: .42 / Math.abs(c), off: along * .5, dx, dz, side: Math.sign(c), x: x + dx * EDGE / Math.abs(c), z: z + dz * EDGE / Math.abs(c) };
   });
   tr.mouth = tr.tubes.map(t => t.s); return cache[key] = tr;
 }
