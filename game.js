@@ -101,7 +101,7 @@ function pose(dt) {
   const sw = board.userData.sw; if (sw) { sw.k += ((g.cross ? 1 : 0) - sw.k) * (1 - Math.exp(-dt * 12)); sw.arrows.forEach(a => a.rotation.z = Math.PI * (1 - sw.k)); sw.halo.position.x = sw.cx * (1 - 2 * sw.k); }
   board.userData.rings.forEach((r, i) => { const [s, ring] = cup(g, i), [x, z, y] = at(g.tr, s, 0, ring); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); });
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
-  const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(g.done, board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
+  const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(place0(g.order[g.done], g.done), board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
   for (const r of board.userData.rods) { // Stange folgt den beiden Röhrenenden
     const [p, q] = [r.a, r.b].map((t, k) => { const u = board.userData.tubes[t].userData, m = g.tr.tubes[t], l = u.len + .2; return r.e[k].position.set(m.x + m.dx * Math.cos(u.ang) * l, kit.MY + .3 + Math.sin(u.ang) * l, m.z + m.dz * Math.cos(u.ang) * l); });
     axis.subVectors(q, p); const l = axis.length(); r.m.position.addVectors(p, q).multiplyScalar(.5); r.m.scale.y = l; r.m.quaternion.setFromUnitVectors(Y, axis.multiplyScalar(1 / l));
@@ -116,7 +116,7 @@ function trophy(c, k, wait) { const b = kit.marble(c, save.sym), [x, y, z] = boa
 /* ---------- Ereignisse aus dem Spielkern ---------- */
 function event(e, t, m) {
   if (e === 'out') { const o = inTube[t].pop(); o.cup = g.cups.indexOf(m); shift(o); snd.tick(); }
-  if (e === 'in') { const o = balls.get(id(m)); o.cup = -1; o.t = t; o.d = 0; o.v = 4; inTube[t].push(o); shift(o); snd.clack(); const a = g.tubes[t], c = m & 15; if (a.length === 4 && a.every(x => (x & 15) === c) && !atHome(g, t, c)) toast(`${NAMES[c]} ist vollständig, gehört aber auf den Ring ${ringName(g.home.indexOf(c) % 2)}.`, 3200); }
+  if (e === 'in') { const o = balls.get(id(m)); o.cup = -1; o.t = t; o.d = 0; o.v = 4; inTube[t].push(o); shift(o); snd.clack(); const a = g.tubes[t], c = m & 15; if (a.length === 4 && a.every(x => (x & 15) === c) && !atHome(g, t, c)) toast(`${NAMES[c]} ist vollständig, gehört aber auf den ${ringAdj(g.home.indexOf(c) % 2)} Ring.`, 3200); }
   if (e === 'show') { const b = balls.get(id(m)).m; b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); }
   if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
   if (e === 'swap') { for (const o of balls.values()) if (o.cup === t || o.cup === m) { o.cup = o.cup === t ? m : t; shift(o); } snd.tick(); }
@@ -149,9 +149,10 @@ function start(n) {
   world(WORLDS[ALL[n - 1].w]);
   $('veil').hidden = true; toast(ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
 }
+const ringAdj = k => (turned ? ['oberen', 'unteren'] : ['linken', 'rechten'])[k];
 const ringName = k => (turned ? ['oben', 'unten'] : ['links', 'rechts'])[k]; // je nach Hoch- oder Querformat
 let turns = 0; // Erklärung nur bei den ersten Malen je Level
-function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.n); snd.lever(); toast(turns++ > 2 ? '' : `Alles, was du kippst, fährt jetzt auf den Ring ${ringName(+g.cross)}.`, 2400); hud(); dirty = 3; }
+function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.n); snd.lever(); toast(turns++ > 2 || save.lvl > 203 ? '' : `Alles, was du kippst, fährt jetzt auf den ${ringAdj(+g.cross)} Ring.`, 2400); hud(); dirty = 3; }
 function push() { const c = copy(g); c.pend.fill(0); hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
   if (t === -2) return turn();
@@ -183,7 +184,7 @@ let endT = 0;
 function finish() {
   if (won(g)) {
     over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec && n <= LEVELS.length) save.best[n] = g.moves; if (n <= LEVELS.length) save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length, probe = n > LEVELS.length;
-    card(`<h2>${last ? `Alle ${LEVELS.length} Level geschafft!` : probe || n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[ALL[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${probe ? '' : rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? PROBE.length ? 'Doppelring testen' : 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last && !PROBE.length ? 1 : n === ALL.length ? LEVELS.length + 1 : n + 1));
+    card(`<h2>${last ? `Alle ${LEVELS.length} Level geschafft!` : probe || n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[ALL[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${probe ? '' : rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? PROBE.length ? 'Neues testen' : 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last && !PROBE.length ? 1 : n === ALL.length ? LEVELS.length + 1 : n + 1));
   } else {
     over = true; snd.nope();
     card(`<h2>${g.tr.rings < 2 && full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? g.tr.rings > 1 ? 'Beide Ringe sind voll, auch die Weiche hilft nicht mehr.' : 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? start(save.lvl) : undo());
@@ -234,7 +235,7 @@ $('bMenu').onclick = () => {
   if (over) return; const solved = Object.keys(save.best).length; let h = '';
   const item = n => { const b = save.best[n]; return `<button data-a="${n}" class="${n === save.lvl ? 'cur' : b ? 'ok' : ''}" ${isOpen(n) ? '' : 'disabled'} aria-label="Level ${n}${b ? ', gelöst' : isOpen(n) ? '' : ', gesperrt'}">${n > LEVELS.length ? 'P' + (n - LEVELS.length) : n}<small>${b ? b + ' Züge' : ''}</small></button>`; };
   const part = (name, from, to) => { let x = `<h3>${name}</h3><div class="grid">`; for (let n = from; n <= to; n++) x += item(n); return x + '</div>'; };
-  const extra = PROBE.length ? part('Neu zum Testen: Doppelring', LEVELS.length + 1, ALL.length) : ''; // steht fest über der Liste
+  const extra = PROBE.length ? part('Neu zum Testen', LEVELS.length + 1, ALL.length) : ''; // steht fest über der Liste
   for (let i = 0; i < LEVELS.length; i += 10) h += part(WORLDS[LEVELS[i].w].name, i + 1, Math.min(LEVELS.length, i + 10));
   card(`<h2>${solved} von ${LEVELS.length} gelöst</h2><div id="extra">${extra}</div><div id="list">${h}</div><div class="row"><button class="alt" data-a="x">Schließen</button></div>`, a => a === 'x' ? close() : start(+a));
   $('card').querySelector('.cur')?.scrollIntoView({ block: 'center' });
