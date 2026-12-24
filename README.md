@@ -17,7 +17,7 @@
 - 3 bis 9 Plätze auf der Bahn. Etwa jedes dritte Level startet ohne freie Röhre, dann dient die Bahn als Ablage
 - Verborgene Röhren (tauchen auf, sobald die Farbe auf ihrer Klappe fertig ist), Einbahnröhren (nehmen nichts auf), Steine (belegen Plätze auf der Bahn, je fertiger Röhre verschwindet einer), Zwillingsröhren (kippen gemeinsam)
 - Feste Reihenfolge der Farben (zu früh vollständige Röhren warten), Klappenröhren (wechseln nach jedem Zug zwischen offen und zu), Ketten aus verborgenen Röhren
-- Doppelring (Probe, drei Level P1 bis P3): Zwei Ringe mit eigenen Röhren und eigenen Plätzen. Die Weiche ist ein Schalter, den man vor dem Kippen stellt. Zu: Gekippte Murmeln bleiben auf ihrem Ring. Offen: Sie fahren erst auf den anderen Ring und suchen dort; beim Öffnen wechseln auch schon kreisende Murmeln einmal. Der Zeitpunkt des Tippens spielt keine Rolle, Umstellen kostet keinen Zug
+- Doppelring (Probe, drei Level P1 bis P3): Zwei Ringe mit eigenen Röhren und eigenen Plätzen. Die Weiche zeigt auf einen Ring, alles Gekippte fährt dorthin und sucht dort seine Röhre. Jede Farbe wird nur auf dem Ring fertig, in dem ihre Scheibe liegt. Umstellen kostet keinen Zug
 - 200 Level in 20 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 

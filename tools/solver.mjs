@@ -1,4 +1,6 @@
-import { track, tubeLen, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
+import { track, tubeLen, atHome, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
+// Bewertung einer Stellung: fertige Farben, Murmeln auf der Bahn, Farbwechsel in den Röhren, Murmeln fern der Heimat
+const wert = g => g.done * 5 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
 const key = g => g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => m & 63).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => m & 15).sort().join() + '/' + g.veil.join() + g.flap.join('');
 // Gibt die Zugfolge zurück, null ohne Lösung; solve.all = true, wenn wirklich alles durchsucht wurde
 // noise > 0 mischt die Reihenfolge der Versuche und führt so zu anderen Lösungen
@@ -10,10 +12,10 @@ export function solve(lv, max = 6000, noise = 0, from = null) {
     const next = [];
     // Wenden lohnt nur zusammen mit dem nächsten Tippen, deshalb als Doppelzug
     // Beim Doppelring kann das Umstellen allein schon Murmeln in Bewegung setzen
-    const two = g.tr.rings > 1; if (two && !solve.fest && canTap(g, g.tr.n)) { const h = copy(g); tap(h, g.tr.n); rest(h); next.push([[g.tr.n], h, h.done * 5 - h.cups.filter(Boolean).length - .4 + Math.random() * noise - h.tubes.reduce((s, a) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length, 0)]); }
+    const two = g.tr.rings > 1; if (two && !solve.fest && canTap(g, g.tr.n)) { const h = copy(g); tap(h, g.tr.n); rest(h); next.push([[g.tr.n], h, wert(h) - .4 + Math.random() * noise]); }
     for (const flip of g.lever && !solve.fest ? [0, 1] : [0]) { const b = copy(g); if (flip) { tap(b, g.tr.n); if (two) rest(b); } for (let t = 0; t < g.tr.n; t++) if (canTap(b, t)) {
       const h = copy(b); tap(h, t); rest(h);
-      next.push([flip ? [g.tr.n, t] : [t], h, h.done * 5 - h.cups.filter(Boolean).length - flip * .4 + Math.random() * noise - h.tubes.reduce((s, a) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length, 0)]);
+      next.push([flip ? [g.tr.n, t] : [t], h, wert(h) - flip * .4 + Math.random() * noise]);
     } }
     next.sort((a, b) => b[2] - a[2]);
     for (const [t, h] of next) { const r = go(h, [...path, ...t]); if (r) return r; } return null;
@@ -44,6 +46,15 @@ export function traps(lv, path, samples = 24) {
   const at = [], g = make(lv); path.forEach(t => { for (let i = 0; i < g.tr.n; i++) if (i !== t && i !== g.twin[t] - 1 && canTap(g, i)) at.push([copy(g), i]); tap(g, t); rest(g); });
   if (!at.length) return 1; let bad = 0; const pick = mix(at).slice(0, samples); for (const [h, i] of pick) { tap(h, i); rest(h); if (!solve(lv, 250, 0, h)) bad++; } return bad / pick.length;
 }
+// Doppelring: Wie viele Farben werden höchstens fertig, wenn die Weiche nie umgestellt wird? (offen = true oder false)
+export function weit(lv, offen, max = 500) {
+  const g0 = make(lv); g0.cross = offen; const seen = new Set(), todo = [g0]; let best = 0, n = 0;
+  while (todo.length && n++ < max) { // die aussichtsreichsten Stellungen zuerst
+    todo.sort((a, b) => a.wert - b.wert); const g = todo.pop(); best = Math.max(best, g.done); if (won(g)) return best;
+    for (let t = 0; t < g.tr.n; t++) if (canTap(g, t)) { const h = copy(g); tap(h, t); rest(h); const k = key(h); if (!seen.has(k)) { seen.add(k); h.wert = wert(h); todo.push(h); } }
+  }
+  weit.alles = !todo.length; return best; // alles: wirklich jede Stellung geprüft
+}
 const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i; i--) { const j = R(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
 // p: s Form, n Röhren, f Farben, c Schalen, e leere Röhren, k3/k5 Zahl kurzer und langer Röhren, hid, ice, lock, d,
 // vf/ve gefüllte und leere verborgene Röhren (ve zählt zu e), one Einbahnröhren, twin Zwillingspaare, b Steine,
@@ -68,6 +79,6 @@ export function random(p) {
     const fl = k.map(() => 0); full4.filter(i => !z[i]).slice(0, p.flap || 0).forEach(i => fl[i] = 1 + R(2)); if (fl.filter(Boolean).length < (p.flap || 0)) { if (++tight > 500) throw Error('kein Platz für Klappen'); continue; }
     const pos = f => mix(t.flatMap((a, i) => a.map((_, j) => [i, j]).filter(([, j]) => f(j, a))));
     pos((j, a) => j < a.length - 1).slice(0, p.hid || 0).forEach(([i, j]) => t[i][j] |= HID); pos(() => true).filter(([i, j]) => !(t[i][j] & HID)).slice(0, p.ice || 0).forEach(([i, j]) => t[i][j] |= ICE);
-    const lv = { s: p.s, t, c: p.c }; if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.order) lv.a = mix([...col]); return lv;
+    const lv = { s: p.s, t, c: p.c }; if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.heim) lv.y = mix([...col]); if (p.order) lv.a = mix([...col]); return lv;
   }
 }

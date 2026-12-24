@@ -19,13 +19,14 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   g = go({ a: [2, 1], t: [[3, 1], [1, 1, 1], [2, 2, 2], [3, 3, 2], [3], []] }, [0], ph); assert.equal(g.done, 0); assert.equal(canTap(g, 1), false); tap(g, 3); rest(g); assert.equal(g.done, 2);
   // Klappe: im ersten Zug offen, danach zu, danach wieder offen; zu nimmt und gibt sie nichts
   g = go({ f: [0, 1, 0, 0, 0, 0], t: [[3, 2], [3, 2], [], [], [], []] }, [0], ph); assert.equal(colors(g.tubes[1]), '322'); assert.equal(g.flap[1], 2); assert.equal(canTap(g, 1), false); tap(g, 0); rest(g); assert.equal(canTap(g, 1), true);
-  // Doppelring: Weiche zu, die Murmel bleibt auf ihrem Ring (hier in die freie Röhre 3); Weiche offen, sie fährt hinüber zu ihrer Farbe
+  // Doppelring: Die Weiche zeigt anfangs auf den ersten Ring (Röhren 0-3), umgestellt auf den zweiten (4-7)
   const dl = { s: 'doppel', c: 3, t: [[1, 2], [3, 1], [3, 1], [], [2], [3, 2], [1], []] };
   g = make(dl, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[3]), '2');
   g = make(dl, ph); tap(g, 8); tap(g, 0); rest(g); assert.equal(g.tubes[3].length, 0); assert.equal(g.tubes[4].length + g.tubes[5].length, 4);
-  // Umstellen während der Fahrt ändert nichts mehr
+  g = make(dl, ph); tap(g, 4); rest(g); assert.equal(colors(g.tubes[0]), '122', 'vom zweiten auf den ersten Ring');
+  // Umstellen während der Fahrt ändert für Murmeln, die schon unterwegs zu einer Röhre sind, nichts
   for (const w of [1, 9, 25, 40]) { g = make(dl, ph); tap(g, 0); for (let i = 0; i < w; i++) step(g, DS); tap(g, 8); rest(g); assert.equal(colors(g.tubes[3]), '2', 'Umstellen nach ' + w); }
-  // Kreisende Murmeln wechseln beim Öffnen einmal
-  g = make({ ...dl, t: [[1, 2], [3, 1], [3, 1], [3, 1], [2], [3, 2], [1], []] }, ph); tap(g, 0); rest(g); assert.equal(g.cups.filter(Boolean).length, 1); tap(g, 8); rest(g); assert.equal(g.cups.filter(Boolean).length, 0);
+  // Heimat: vier gleiche schließen nur auf dem richtigen Ring (Farbe 1 gehört auf den zweiten) und lassen sich sonst weiterkippen
+  g = make({ s: 'doppel', c: 5, y: [2, 1], t: [[2, 1], [1, 1, 1], [2, 2, 2], [], [], [], [], []] }, ph); tap(g, 0); rest(g); assert.equal(g.done, 0); tap(g, 8); assert.ok(tap(g, 1)); rest(g); assert.equal(g.done, 1);
 }
 console.log('Regeln in Ordnung');

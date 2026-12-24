@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES } from './scene.js';
-import { DS, at, make, copy, cup, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, waits, STONE, ICE } from './core.js';
+import { DS, at, make, copy, cup, atHome, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, waits, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import * as snd from './sound.js';
@@ -98,7 +98,7 @@ function roll(dt) {
 }
 function pose(dt) {
   dt *= speed() / PACE;
-  const sw = board.userData.sw; if (sw) { const on = g.cross || g.go.some(Boolean); sw.k += ((on ? 1 : 0) - sw.k) * (1 - Math.exp(-dt * 14)); sw.bar.position.y = .75 - sw.k * .75; sw.lit.color.set(on ? '#23c45e' : '#ff7a1a'); }
+  const sw = board.userData.sw; if (sw) { sw.k += ((g.cross ? 1 : 0) - sw.k) * (1 - Math.exp(-dt * 12)); sw.arrows.forEach(a => a.rotation.z = Math.PI * (1 - sw.k)); sw.halo.position.x = sw.cx * (1 - 2 * sw.k); }
   board.userData.rings.forEach((r, i) => { const [s, ring] = cup(g, i), [x, z, y] = at(g.tr, s, 0, ring); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); });
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
   const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(g.done, board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
@@ -110,12 +110,13 @@ function pose(dt) {
   for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); o.m.visible = o.cup >= 0 || board.userData.tubes[o.t].userData.rise > 0; const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
 }
 function grow(dt) { for (const f of trophies) if (f.k < 1) { f.wait -= dt; if (f.wait > 0) continue; f.k = Math.min(1, f.k + dt / .35); f.m.scale.setScalar(Math.max(.01, .78 * (1 + 2.2 * (f.k - 1) ** 3 + 1.2 * (f.k - 1) ** 2))); } }
+const place0 = (c, k) => g.home.length ? g.home.indexOf(c) : k; // Mulde: beim Doppelring die der Farbe
 function trophy(c, k, wait) { const b = kit.marble(c, save.sym), [x, y, z] = board.userData.bowl(k, board.userData.colors); b.position.set(x, y, z); b.scale.setScalar(wait ? .01 : .78); b.children.forEach(s => { if (s.isSprite) s.position.copy(upL); }); board.add(b); if (wait) trophies.push({ m: b, k: 0, wait }); }
 
 /* ---------- Ereignisse aus dem Spielkern ---------- */
 function event(e, t, m) {
   if (e === 'out') { const o = inTube[t].pop(); o.cup = g.cups.indexOf(m); shift(o); snd.tick(); }
-  if (e === 'in') { const o = balls.get(id(m)); o.cup = -1; o.t = t; o.d = 0; o.v = 4; inTube[t].push(o); shift(o); snd.clack(); }
+  if (e === 'in') { const o = balls.get(id(m)); o.cup = -1; o.t = t; o.d = 0; o.v = 4; inTube[t].push(o); shift(o); snd.clack(); const a = g.tubes[t], c = m & 15; if (a.length === 4 && a.every(x => (x & 15) === c) && !atHome(g, t, c)) toast(`${NAMES[c]} ist vollständig, gehört aber auf den Ring ${ringName(g.home.indexOf(c) % 2)}.`, 3200); }
   if (e === 'show') { const b = balls.get(id(m)).m; b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); }
   if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
   if (e === 'swap') { for (const o of balls.values()) if (o.cup === t || o.cup === m) { o.cup = o.cup === t ? m : t; shift(o); } snd.tick(); }
@@ -125,31 +126,32 @@ function event(e, t, m) {
   if (e === 'lock') {
     // Verdeckte Murmeln, die nie oben lagen, spätestens beim Verschließen aufdecken
     for (const x of m) { const b = balls.get(id(x))?.m; if (b?.userData.hidden) { b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); } }
-    const u = board.userData.tubes[t].userData; u.seal = .75; u.n = g.done; g.won = [...g.won, { c: m[0] & 15, t }]; trophy(m[0] & 15, g.done - 1, .75); }
+    const u = board.userData.tubes[t].userData; u.seal = .75; u.n = g.done; g.won = [...g.won, { c: m[0] & 15, t }]; trophy(m[0] & 15, place0(m[0] & 15, g.done - 1), .75); }
 }
 
 /* ---------- Ablauf ---------- */
 function build(state) {
   if (board) { scene.remove(board); board.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
   const lv = ALL[save.lvl - 1]; g = state; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; over = false;
-  const colors = lv.t.flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z, g.order[k]); }
+  const colors = lv.t.flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z, g.home[k] || g.order[k]); }
   inTube = g.tubes.map(() => []);
   const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); return o; };
   const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
   g.tubes.forEach((a, t) => a.forEach((m, j) => lay(m, t, j))); g.cups.forEach((m, i) => { if (m > 0) add(m).cup = i; });
-  g.won.forEach(({ c, t }, k) => { for (let j = 0; j < 4; j++) lay(c + 64 * (1000 + k * 4 + j), t, j); board.userData.tubes[t].userData.ck.visible = true; trophy(c, k, 0); });
+  g.won.forEach(({ c, t }, k) => { for (let j = 0; j < 4; j++) lay(c + 64 * (1000 + k * 4 + j), t, j); board.userData.tubes[t].userData.ck.visible = true; trophy(c, place0(c, k), 0); });
   for (const o of balls.values()) o.m.position.copy(target(o));
   camera(); orient(); pose(0); hud();
 }
 function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.traverse(o => { if (o.userData.level !== undefined) o.rotation.y = -o.userData.level - board.rotation.y; if (o.isSprite) { o.position.copy(upL); if (o.userData.turn) o.position.applyAxisAngle(Y, -o.userData.turn); } }); }
-addEventListener('resize', () => { if (board) { orient(); dirty = 3; } });
+addEventListener('resize', () => { if (board) { orient(); hud(); dirty = 3; } });
 function start(n) {
   turns = 0; save.lvl = n; keep(); hist = []; sel = -1; const s = make(ALL[n - 1]); s.won = []; build(s);
   world(WORLDS[ALL[n - 1].w]);
   $('veil').hidden = true; toast(ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
 }
+const ringName = k => (turned ? ['oben', 'unten'] : ['links', 'rechts'])[k]; // je nach Hoch- oder Querformat
 let turns = 0; // Erklärung nur bei den ersten Malen je Level
-function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.n); snd.lever(); toast(turns++ > 2 ? '' : g.cross ? 'Weiche offen: Gekippte Murmeln fahren auf den anderen Ring.' : 'Weiche zu: Gekippte Murmeln bleiben auf ihrem Ring.', 2400); hud(); dirty = 3; }
+function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.n); snd.lever(); toast(turns++ > 2 ? '' : `Alles, was du kippst, fährt jetzt auf den Ring ${ringName(+g.cross)}.`, 2400); hud(); dirty = 3; }
 function push() { const c = copy(g); c.pend.fill(0); hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
   if (t === -2) return turn();
@@ -171,7 +173,7 @@ function hud() {
   const two = g.tr.rings > 1, H = C / g.tr.rings, part = r => { const a = g.cups.slice(r * H, (r + 1) * H), n = a.filter(m => m > 0).length, b = a.filter(m => m === STONE).length; return a.map((_, i) => `<i class="${i < n ? 'f' : i >= H - b ? 's' : ''}"></i>`).join(''); };
   $('pips').innerHTML = part(0) + (two ? '<b></b>' + part(1) : ''); $('track').classList.toggle('warn', two ? [0, 1].some(r => g.cups.slice(r * H, (r + 1) * H).every(Boolean)) : n + b >= C - 1 && n > 0); $('pips').className = C > 6 ? 'many' : '';
   $('track').setAttribute('aria-label', `${n} von ${C} Schalen auf der Bahn belegt${b ? `, ${b} durch Steine blockiert` : ''}`); $('bUndo').disabled = !hist.length;
-  board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('bTurn').classList.toggle('on', g.cross); $('turnT').textContent = g.cross ? 'Offen' : 'Zu'; $('bTurn').setAttribute('aria-label', 'Weiche ' + (g.cross ? 'offen' : 'zu')); $('bTurn').setAttribute('aria-pressed', g.cross);
+  board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('turnT').textContent = 'nach ' + ringName(+g.cross); $('bTurn').querySelector('svg').style.transform = `rotate(${(turned ? -90 : 180) + (g.cross ? 180 : 0)}deg)`; $('bTurn').setAttribute('aria-label', 'Weiche, zeigt nach ' + ringName(+g.cross));
 }
 let tt; function toast(s, ms = 2500) { clearTimeout(tt); const e = $('toast'); if (!s) return e.classList.remove('show'); e.textContent = s; e.classList.add('show'); tt = setTimeout(() => e.classList.remove('show'), ms); }
 function card(html, on) { $('card').innerHTML = html; $('veil').hidden = false; toast(''); $('card').onclick = e => { const b = e.target.closest('[data-a]'); if (b) on(b.dataset.a); }; $('card').focus(); }

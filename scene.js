@@ -76,7 +76,7 @@ export function makeKit(renderer) {
     teal: std({ map: woodTex('#2f9a94', '#176862', '#7fd0c6') }), terra: std({ map: woodTex('#b5532c', '#7a2f14', '#e08a58') }),
     citrus: std({ map: woodTex('#f39a2e', '#bf6812', '#ffc56e') }), lamp: std({ color: '#ff7a1a', roughness: .45 }),
     pink: std({ map: woodTex('#e489a6', '#b0506f', '#f8bccd') }), plum: std({ map: woodTex('#6d4a80', '#452b57', '#9673a8') }), stone: std({ map: woodTex('#cfc6b6', '#9d9484', '#e9e2d5') }), rock: std({ color: '#7d7a78', roughness: .95, flatShading: true }),
-    gold: std({ color: '#ffc815', roughness: .3, metalness: .25 }), sign: std({ color: '#d5121e', roughness: .5 }), white: std({ color: '#ffffff', roughness: .6 }),
+    go: std({ color: '#1fb458', roughness: .4 }), gold: std({ color: '#ffc815', roughness: .3, metalness: .25 }), sign: std({ color: '#d5121e', roughness: .5 }), white: std({ color: '#ffffff', roughness: .6 }),
     bed: std({ map: woodTex('#8d6a4e', '#64452e', '#ab8767'), roughness: .8 }),
     brass: std({ color: '#d9a441', roughness: .3, metalness: .6 }),
     dark: std({ color: '#3a1f12', roughness: .8 }), steel: std({ color: '#cfd3d6', roughness: .25, metalness: .9 }),
@@ -205,11 +205,12 @@ export function makeKit(renderer) {
     // Pfeile in der Rinne zeigen die Rollrichtung
     const num = Math.round(tr.len / 2.6), chevs = [];
     for (const ring of rings2) for (let i = 0; i < num; i++) { const s = (i + .5) / num * tr.len, [x, z, y] = at(tr, s, 0, ring), [x2, z2] = at(tr, s + .05, 0, ring), q = new T.Group(), c = new T.Mesh(cg, cm); c.rotation.x = -Math.PI / 2; q.add(c); q.position.set(x, .115 + H + y, z); chevs.push(c); q.rotation.y = Math.atan2(-(z2 - z), x2 - x); g.add(q); }
-    // Weiche des Doppelrings: Schranke zwischen den Ringen und zwei Signalscheiben
+    // Weiche des Doppelrings: Pfeilscheiben zeigen auf den Zielring, um ihn leuchtet ein Reif
     let sw = null; if (tr.rings > 1) {
-      const bar = new T.Mesh(new T.BoxGeometry(.16, .5, 1.25), mat.lamp), lit = new T.MeshStandardMaterial({ color: '#ff7a1a', roughness: .4 }), bridge = new T.Mesh(new T.BoxGeometry(.5, .5, 1.0), mat[W.groove]); bar.position.y = H + .3; bridge.position.y = H - .19; bar.castShadow = true; g.add(bar, bridge);
-      for (const v of [-1, 1]) { const d = new T.Mesh(new T.CylinderGeometry(.56, .62, .3, 32), mat.brass), e = new T.Mesh(new T.CylinderGeometry(.47, .47, .08, 32), lit); d.position.set(0, .15, v * 2.05); e.position.set(0, .33, v * 2.05); d.castShadow = true; g.add(d, e); for (const w of [-1, 1]) { const c = new T.Mesh(cg, new T.MeshBasicMaterial({ color: '#fff' })); c.rotation.set(-Math.PI / 2, 0, w > 0 ? 0 : Math.PI); c.position.set(w * .25, .38, v * 2.05); c.scale.setScalar(.95); g.add(c); } }
-      sw = { bar, lit, k: 0 };
+      const bridge = new T.Mesh(new T.BoxGeometry(.5, .5, 1.0), mat[W.groove]), arrows = [], cx = at(tr, tr.len / 2)[0] / 2 + at(tr, 0)[0] / 2, rad = Math.abs(at(tr, 0)[0] - cx); bridge.position.y = H - .19; g.add(bridge);
+      const as = new T.Shape(); [[-.36, .13], [.02, .13], [.02, .34], [.42, 0], [.02, -.34], [.02, -.13], [-.36, -.13]].forEach(([x, y], k) => k ? as.lineTo(x, y) : as.moveTo(x, y)); const ag = new T.ShapeGeometry(as);
+      for (const v of [-1, 1]) { const d = new T.Mesh(new T.CylinderGeometry(.62, .68, .3, 32), mat.brass), e = new T.Mesh(new T.CylinderGeometry(.53, .53, .08, 32), mat.go), c = new T.Mesh(ag, new T.MeshBasicMaterial({ color: '#fff' })); d.position.set(0, .15, v * 2.05); e.position.set(0, .33, v * 2.05); d.castShadow = true; c.rotation.x = -Math.PI / 2; c.position.set(0, .385, v * 2.05); g.add(d, e, c); arrows.push(c); }
+      const halo = new T.Mesh(new T.TorusGeometry(rad + .68, .085, 10, 72), new T.MeshBasicMaterial({ color: '#2be071' })); halo.rotation.x = Math.PI / 2; halo.position.y = H - .02; g.add(halo); sw = { arrows, halo, cx, k: 0 };
     }
     const dimG = new T.CircleGeometry(.33, 28), dimR = new T.TorusGeometry(.34, .025, 6, 28), dim = (x, z, c) => { const d = new T.Mesh(dimG, c ? new T.MeshStandardMaterial({ color: COLORS[c], roughness: .8 }) : mat.dark); d.rotation.x = -Math.PI / 2; d.position.set(x, .236 + H, z); d.receiveShadow = true; const o = new T.Mesh(dimR, mat.brass); o.rotation.x = Math.PI / 2; o.position.copy(d.position); g.add(d, o);
       if (c && symbols) { const p = new T.Group(), s = new T.Sprite(sym[c]); s.scale.setScalar(.5); p.position.copy(d.position); p.add(s); g.add(p); } };
