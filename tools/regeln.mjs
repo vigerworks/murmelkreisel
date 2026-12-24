@@ -19,5 +19,8 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   g = go({ a: [2, 1], t: [[3, 1], [1, 1, 1], [2, 2, 2], [3, 3, 2], [3], []] }, [0], ph); assert.equal(g.done, 0); assert.equal(canTap(g, 1), false); tap(g, 3); rest(g); assert.equal(g.done, 2);
   // Klappe: im ersten Zug offen, danach zu, danach wieder offen; zu nimmt und gibt sie nichts
   g = go({ f: [0, 1, 0, 0, 0, 0], t: [[3, 2], [3, 2], [], [], [], []] }, [0], ph); assert.equal(colors(g.tubes[1]), '322'); assert.equal(g.flap[1], 2); assert.equal(canTap(g, 1), false); tap(g, 0); rest(g); assert.equal(canTap(g, 1), true);
+  // Doppelring: Murmeln bleiben auf ihrem Ring, erst die Weiche bringt sie einmal hinüber
+  const dl = { s: 'doppel', c: 3, t: [[1, 2], [3, 1], [3, 1], [3, 1], [2], [3, 2], [1], []] };
+  g = make(dl, ph); assert.equal(canTap(g, 8), false, 'Weiche ohne Murmeln'); tap(g, 0); rest(g); assert.equal(g.cups.filter(Boolean).length, 1); assert.ok(tap(g, 8)); rest(g); assert.equal(g.cups.filter(Boolean).length, 0); assert.equal(g.tubes[4].length + g.tubes[5].length, 4);
 }
 console.log('Regeln in Ordnung');

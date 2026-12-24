@@ -1,5 +1,5 @@
 import { track, tubeLen, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
-const key = g => g.dir + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => m & 63).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => m & 15).sort().join() + '/' + g.veil.join() + g.flap.join('');
+const key = g => g.dir + (g.tr.rings > 1 ? g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => m & 63).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => m & 15).sort().join() + '/' + g.veil.join() + g.flap.join('');
 // Gibt die Zugfolge zurück, null ohne Lösung; solve.all = true, wenn wirklich alles durchsucht wurde
 // noise > 0 mischt die Reihenfolge der Versuche und führt so zu anderen Lösungen
 export function solve(lv, max = 6000, noise = 0, from = null) {
@@ -9,10 +9,12 @@ export function solve(lv, max = 6000, noise = 0, from = null) {
     const k = key(g); if (seen.has(k)) return null; if (++n > max) { solve.all = false; return null; } seen.add(k);
     const next = [];
     // Wenden lohnt nur zusammen mit dem nächsten Tippen, deshalb als Doppelzug
-    for (const flip of g.lever ? [0, 1] : [0]) for (let t = 0; t < g.tr.n; t++) if (canTap(g, t)) {
-      const h = copy(g); if (flip) tap(h, g.tr.n); tap(h, t); rest(h);
+    // Beim Doppelring kann das Umstellen allein schon Murmeln in Bewegung setzen
+    const two = g.tr.rings > 1; if (two && !solve.fest && canTap(g, g.tr.n)) { const h = copy(g); tap(h, g.tr.n); rest(h); next.push([[g.tr.n], h, h.done * 5 - h.cups.filter(Boolean).length - .4 + Math.random() * noise - h.tubes.reduce((s, a) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length, 0)]); }
+    for (const flip of g.lever && !solve.fest ? [0, 1] : [0]) { const b = copy(g); if (flip) { if (two) break; tap(b, g.tr.n); } for (let t = 0; t < g.tr.n; t++) if (canTap(b, t)) {
+      const h = copy(b); tap(h, t); rest(h);
       next.push([flip ? [g.tr.n, t] : [t], h, h.done * 5 - h.cups.filter(Boolean).length - flip * .4 + Math.random() * noise - h.tubes.reduce((s, a) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length, 0)]);
-    }
+    } }
     next.sort((a, b) => b[2] - a[2]);
     for (const [t, h] of next) { const r = go(h, [...path, ...t]); if (r) return r; } return null;
   };

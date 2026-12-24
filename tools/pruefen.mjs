@@ -1,5 +1,7 @@
 // Prüft alle Level: Murmelzahl je Farbe, Lösung zu 200 zufälligen Zeitpunkten, keine verlorene Murmel bei wildem Tippen
-import { LEVELS } from '../levels.js';
+import { LEVELS as BASE } from '../levels.js';
+import { PROBE } from '../probe.js';
+const LEVELS = [...BASE, ...PROBE];
 import { make, step, tap, DS } from '../core.js';
 import { robust } from './solver.mjs';
 let ok = true; const err = s => { ok = false; console.error('FEHLER', s); };

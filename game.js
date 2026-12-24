@@ -1,10 +1,12 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES } from './scene.js';
-import { DS, at, make, copy, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, waits, STONE, ICE } from './core.js';
+import { DS, at, make, copy, cup, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, waits, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
+import { PROBE } from './probe.js';
 import * as snd from './sound.js';
 import * as app from './app.js';
 
+const ALL = [...LEVELS, ...PROBE]; // Probelevel hängen hinten an und zählen nicht zum Fortschritt
 const $ = i => document.getElementById(i);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TEMPO = [['Ruhig', 8.5], ['Normal', 12.7], ['Schnell', 17]]; // Bahn: Einheiten je Sekunde
@@ -18,7 +20,7 @@ try { // Einstellungen und freigeschaltete Level aus der vorigen Levelfassung ü
   if (best) Object.assign(save, { snd, sym, tempo, all, lvl, open: Math.min(LEVELS.length, Math.max(1, ...Object.keys(best).map(n => +n + 1))) });
 } catch { }
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { }
-if (!LEVELS[save.lvl - 1]) save.lvl = 1;
+if (!ALL[save.lvl - 1]) save.lvl = 1;
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 snd.sound.on = save.snd;
 
@@ -76,7 +78,7 @@ const DEEP = 1.9, UP = .33, ROLL = 160; // Neigung gekippt (Bogenmaß), Rollbesc
 // Wechsel zwischen Bahn und Röhre: Der Abstand zum neuen Ort (off) wird in HOP Sekunden abgebaut
 function shift(o) { o.off.copy(o.m.position).sub(target(o)); o.k = 0; }
 function target(o) {
-  if (o.cup >= 0) { const [x, z, y] = at(g.tr, g.ph + o.cup * g.tr.len / g.cups.length); return goal.set(x, kit.CY + y, z); }
+  if (o.cup >= 0) { const [s, ring] = cup(g, o.cup), [x, z, y] = at(g.tr, s, 0, ring); return goal.set(x, kit.CY + y, z); }
   const a = board.userData.tubes[o.t].userData.ang, m = g.tr.tubes[o.t], r = Math.cos(a) * o.d; return goal.set(m.x + m.dx * r, kit.MY + Math.sin(a) * o.d - DEEP * (1 - board.userData.tubes[o.t].userData.rise), m.z + m.dz * r);
 }
 // Röhren neigen und Murmeln darin rollen lassen; sie stoßen an Ende, Nachbarn, Riegel und Mündung an
@@ -96,7 +98,8 @@ function roll(dt) {
 }
 function pose(dt) {
   dt *= speed() / PACE;
-  const s = g.tr.len / g.cups.length; board.userData.rings.forEach((r, i) => { const [x, z, y] = at(g.tr, g.ph + i * s); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); });
+  const sw = board.userData.sw; if (sw) { const on = g.cross > 0; sw.k += ((on ? 1 : 0) - sw.k) * (1 - Math.exp(-dt * 14)); sw.bar.position.y = .75 - sw.k * .75; sw.lit.color.set(on ? '#23c45e' : '#ff7a1a'); }
+  board.userData.rings.forEach((r, i) => { const [s, ring] = cup(g, i), [x, z, y] = at(g.tr, s, 0, ring); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); });
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
   const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(g.done, board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
   for (const r of board.userData.rods) { // Stange folgt den beiden Röhrenenden
@@ -115,6 +118,7 @@ function event(e, t, m) {
   if (e === 'in') { const o = balls.get(id(m)); o.cup = -1; o.t = t; o.d = 0; o.v = 4; inTube[t].push(o); shift(o); snd.clack(); }
   if (e === 'show') { const b = balls.get(id(m)).m; b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); }
   if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
+  if (e === 'swap') { for (const o of balls.values()) if (o.cup === t || o.cup === m) { o.cup = o.cup === t ? m : t; shift(o); } snd.tick(); }
   if (e === 'stone') { const q = board.userData.stones[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.stones[t] = null; } snd.crack(); }
   if (e === 'rise') snd.lever();
   if (e === 'flap') snd.knock();
@@ -127,7 +131,7 @@ function event(e, t, m) {
 /* ---------- Ablauf ---------- */
 function build(state) {
   if (board) { scene.remove(board); board.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
-  const lv = LEVELS[save.lvl - 1]; g = state; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; over = false;
+  const lv = ALL[save.lvl - 1]; g = state; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; over = false;
   const colors = lv.t.flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z, g.order[k]); }
   inTube = g.tubes.map(() => []);
   const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); return o; };
@@ -140,19 +144,20 @@ function build(state) {
 function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.traverse(o => { if (o.userData.level !== undefined) o.rotation.y = -o.userData.level - board.rotation.y; if (o.isSprite) { o.position.copy(upL); if (o.userData.turn) o.position.applyAxisAngle(Y, -o.userData.turn); } }); }
 addEventListener('resize', () => { if (board) { orient(); dirty = 3; } });
 function start(n) {
-  save.lvl = n; keep(); hist = []; sel = -1; const s = make(LEVELS[n - 1]); s.won = []; build(s);
-  world(WORLDS[LEVELS[n - 1].w]);
-  $('veil').hidden = true; toast(LEVELS[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[LEVELS[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
+  save.lvl = n; keep(); hist = []; sel = -1; const s = make(ALL[n - 1]); s.won = []; build(s);
+  world(WORLDS[ALL[n - 1].w]);
+  $('veil').hidden = true; toast(ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
 }
-function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.n); snd.lever(); hud(); dirty = 3; }
+function turn() { if (over || !g.lever || g.cross > 0) return; snd.wake(); if (!canTap(g, g.tr.n)) { snd.nope(); return toast(g.pend.some(Boolean) ? 'Warte kurz, bis alle Murmeln auf der Bahn sind.' : 'Die Weiche wirkt nur, wenn Murmeln kreisen.', 2400); } push(); toast(''); tap(g, g.tr.n); snd.lever(); hud(); dirty = 3; }
 function push() { const c = copy(g); c.pend.fill(0); hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
+  if (t === -2) return turn();
   if (over || t < 0) return; snd.wake();
-  if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
+  if (g.pend[t] || g.lock[t] || g.up[t] > 0 || g.cross > 0) return;
   if (g.veil[t]) { snd.nope(); toast(`Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
   const why = waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : '';
   if (why) { snd.nope(); flash(t, '#ff3b2f'); return toast(why, 2600); }
-  if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(full(g) ? 'Die Bahn ist voll.' : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
+  if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(full(g, t) ? 'Die Bahn ist voll.' : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
   push(); toast('');
   tap(g, t); flash(t, '#12cfff'); if (navigator.vibrate) try { navigator.vibrate(8); } catch { } hud();
 }
@@ -161,10 +166,11 @@ const glows = [];
 function flash(t, color) { const w = board.userData.tubes[t].userData.glow; w.material.color.set(color); w.userData.k = 1; glows.push(w); dirty = 3; }
 
 function hud() {
-  $('lvl').textContent = 'Level ' + save.lvl; const n = g.cups.filter(m => m > 0).length, b = g.cups.filter(m => m === STONE).length, C = g.cups.length;
-  $('pips').innerHTML = g.cups.map((_, i) => `<i class="${i < n ? 'f' : i >= C - b ? 's' : ''}"></i>`).join(''); $('track').classList.toggle('warn', n + b >= C - 1 && n > 0); $('pips').className = C > 6 ? 'many' : '';
+  $('lvl').textContent = save.lvl > LEVELS.length ? 'Probe ' + (save.lvl - LEVELS.length) : 'Level ' + save.lvl; const n = g.cups.filter(m => m > 0).length, b = g.cups.filter(m => m === STONE).length, C = g.cups.length;
+  const two = g.tr.rings > 1, H = C / g.tr.rings, part = r => { const a = g.cups.slice(r * H, (r + 1) * H), n = a.filter(m => m > 0).length, b = a.filter(m => m === STONE).length; return a.map((_, i) => `<i class="${i < n ? 'f' : i >= H - b ? 's' : ''}"></i>`).join(''); };
+  $('pips').innerHTML = part(0) + (two ? '<b></b>' + part(1) : ''); $('track').classList.toggle('warn', two ? [0, 1].some(r => g.cups.slice(r * H, (r + 1) * H).every(Boolean)) : n + b >= C - 1 && n > 0); $('pips').className = C > 6 ? 'many' : '';
   $('track').setAttribute('aria-label', `${n} von ${C} Schalen auf der Bahn belegt${b ? `, ${b} durch Steine blockiert` : ''}`); $('bUndo').disabled = !hist.length;
-  board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('bTurn').classList.toggle('on', g.dir < 0);
+  board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('bTurn').classList.toggle('on', g.cross > 0);
 }
 let tt; function toast(s, ms = 2500) { clearTimeout(tt); const e = $('toast'); if (!s) return e.classList.remove('show'); e.textContent = s; e.classList.add('show'); tt = setTimeout(() => e.classList.remove('show'), ms); }
 function card(html, on) { $('card').innerHTML = html; $('veil').hidden = false; toast(''); $('card').onclick = e => { const b = e.target.closest('[data-a]'); if (b) on(b.dataset.a); }; $('card').focus(); }
@@ -173,11 +179,11 @@ const close = () => { $('veil').hidden = true; };
 let endT = 0;
 function finish() {
   if (won(g)) {
-    over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec) save.best[n] = g.moves; save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length;
-    card(`<h2>${last ? `Alle ${LEVELS.length} Level geschafft!` : n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[LEVELS[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last ? 1 : n + 1));
+    over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec && n <= LEVELS.length) save.best[n] = g.moves; if (n <= LEVELS.length) save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length, probe = n > LEVELS.length;
+    card(`<h2>${last ? `Alle ${LEVELS.length} Level geschafft!` : probe || n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[ALL[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${probe ? '' : rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last ? 1 : n === ALL.length ? LEVELS.length + 1 : n + 1));
   } else {
     over = true; snd.nope();
-    card(`<h2>${full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? start(save.lvl) : undo());
+    card(`<h2>${g.tr.rings < 2 && full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? g.tr.rings > 1 ? 'Beide Ringe sind voll, auch die Weiche hilft nicht mehr.' : 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? start(save.lvl) : undo());
   }
 }
 function advance(dt) {
@@ -206,7 +212,7 @@ function frame(t) {
 const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -.8), hit = new T.Vector3();
 function pick(e) {
   ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); if (!ray.ray.intersectPlane(plane, hit)) return -1;
-  board.worldToLocal(hit); let b = -1, best = 1.15;
+  board.worldToLocal(hit); if (g.tr.rings > 1 && Math.abs(hit.x) < .75 && Math.abs(hit.z) < 2.7) return -2; let b = -1, best = 1.15;
   g.tr.tubes.forEach((m, i) => { const x = hit.x - m.x, z = hit.z - m.z, l = tubeLen(g.cap[i]), a = Math.min(l, Math.max(.3, x * m.dx + z * m.dz)), q = Math.hypot(x - m.dx * a, z - m.dz * a); if (q < best) { best = q; b = i; } }); return b;
 }
 function unsel() { if (sel >= 0) board.userData.tubes[sel].userData.glow.material.opacity = 0; sel = -1; dirty = 3; }
@@ -220,14 +226,14 @@ addEventListener('keydown', e => {
 });
 $('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = () => start(save.lvl);
 // Offen ist ein Level, wenn das vorige gelöst ist; in den Einstellungen lassen sich alle öffnen
-const isOpen = n => save.all || n <= save.open || !!save.best[n - 1];
+const isOpen = n => save.all || n > LEVELS.length || n <= save.open || !!save.best[n - 1];
 $('bMenu').onclick = () => {
   if (over) return; const solved = Object.keys(save.best).length; let h = '';
-  LEVELS.forEach((l, i) => {
-    const n = i + 1, b = save.best[n]; if (i % 10 === 0) h += (i ? '</div>' : '') + `<h3>${WORLDS[l.w].name}</h3><div class="grid">`;
-    h += `<button data-a="${n}" class="${n === save.lvl ? 'cur' : b ? 'ok' : ''}" ${isOpen(n) ? '' : 'disabled'} aria-label="Level ${n}${b ? ', gelöst' : isOpen(n) ? '' : ', gesperrt'}">${n}<small>${b ? b + ' Züge' : ''}</small></button>`;
-  });
-  card(`<h2>${solved} von ${LEVELS.length} gelöst</h2><div id="list">${h}</div></div><div class="row"><button class="alt" data-a="x">Schließen</button></div>`, a => a === 'x' ? close() : start(+a));
+  const item = n => { const b = save.best[n]; return `<button data-a="${n}" class="${n === save.lvl ? 'cur' : b ? 'ok' : ''}" ${isOpen(n) ? '' : 'disabled'} aria-label="Level ${n}${b ? ', gelöst' : isOpen(n) ? '' : ', gesperrt'}">${n > LEVELS.length ? 'P' + (n - LEVELS.length) : n}<small>${b ? b + ' Züge' : ''}</small></button>`; };
+  const part = (name, from, to) => { let x = `<h3>${name}</h3><div class="grid">`; for (let n = from; n <= to; n++) x += item(n); return x + '</div>'; };
+  if (PROBE.length) h += part('Probe: Doppelring', LEVELS.length + 1, ALL.length);
+  for (let i = 0; i < LEVELS.length; i += 10) h += part(WORLDS[LEVELS[i].w].name, i + 1, Math.min(LEVELS.length, i + 10));
+  card(`<h2>${solved} von ${LEVELS.length} gelöst</h2><div id="list">${h}</div><div class="row"><button class="alt" data-a="x">Schließen</button></div>`, a => a === 'x' ? close() : start(+a));
   $('card').querySelector('.cur')?.scrollIntoView({ block: 'center' });
 };
 function settings() {
@@ -241,4 +247,4 @@ $('bSet').onclick = () => { if (!over) settings(); };
 
 app.offline(() => toast('Eine neue Version ist geladen. Sie startet beim nächsten Öffnen.', 5000));
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
-if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = g.tr.tubes[t], d = slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS };
+if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = g.tr.tubes[t], d = slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };

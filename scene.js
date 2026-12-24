@@ -133,13 +133,14 @@ export function makeKit(renderer) {
   const slab = (shape, h, m, ox, scale = 6) => { const g = new T.ExtrudeGeometry(shape, { depth: h, bevelSize: .07, bevelThickness: .07, bevelSegments: 3, curveSegments: 20 }); g.rotateX(-Math.PI / 2); const q = new T.Mesh(flat(g, scale, ox), m); q.castShadow = q.receiveShadow = true; return q; };
 
   // Rinne: Querschnitt entlang der Bahn gezogen; vor den Röhren ist der Außenrand offen
-  const both = {}; function groove(tr, wood) {
+  const both = {}; function groove(tr, wood, ring = 0) {
+    const gaps = tr.tubes.filter(t => tr.rings < 2 || !t.ring === !ring); if (tr.rings > 1) gaps.push({ s: 0, off: 0, wide: .5, side: 1 }); // an der Weiche ist der Rand offen
     const P = [[-.6, -H - .02], [-.58, .36], [-.52, .41], [-.45, .38], [-.36, .2], [-.2, .08], [0, .04], [.2, .08], [.36, .2], [.45, .38], [.52, .41], [.58, .36], [.6, -H - .02]];
     const N = Math.round(tr.len / .07), base = -H - .02, pos = [], uv = [], ix = [];
     for (let i = 0; i <= N; i++) {
       const s = i / N * tr.len, gap = [0, 0], lift = at(tr, s)[2], th = Math.min(1, Math.max(0, (lift - .1) / .9)), thin = th * th * (3 - 2 * th); // gap: Öffnung im Rand links und rechts
-      for (const m of tr.tubes) { let d = Math.abs(s - m.s - m.off); d = Math.min(d, tr.len - d); const q = m.side > 0 ? 1 : 0; gap[q] = Math.max(gap[q], 1 - Math.min(1, Math.max(0, (d - m.wide) / .16))); }
-      P.forEach(([o, y], k) => { const [u, v] = at(tr, s, o); const w = Math.abs(o) > .1 ? gap[o > 0 ? 1 : 0] : 0, foot = Math.abs(o) > .59; pos.push(u, foot ? base + H + (lift - .14 - base) * thin : Math.min(y, y + (.07 - y) * w) + H + lift, v); uv.push(s / 5, k / 12 * .4); });
+      for (const m of gaps) { let d = Math.abs(s - m.s - m.off); d = Math.min(d, tr.len - d); const q = m.side > 0 ? 1 : 0; gap[q] = Math.max(gap[q], 1 - Math.min(1, Math.max(0, (d - m.wide) / .16))); }
+      P.forEach(([o, y], k) => { const [u, v] = at(tr, s, o, ring); const w = Math.abs(o) > .1 ? gap[o > 0 ? 1 : 0] : 0, foot = Math.abs(o) > .59; pos.push(u, foot ? base + H + (lift - .14 - base) * thin : Math.min(y, y + (.07 - y) * w) + H + lift, v); uv.push(s / 5, k / 12 * .4); });
     }
     const K = P.length; for (let i = 0; i < N; i++) for (let k = 0; k < K - 1; k++) { const a = i * K + k, b = a + K; ix.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals();
@@ -149,15 +150,15 @@ export function makeKit(renderer) {
   // Ganzes Spielbrett zu einem Spielzustand
   function table(st, W, symbols) {
     const tr = st.tr, g = new T.Group(); let hu = 0, hv = 0; const grow = (x, z, r) => { hu = Math.max(hu, Math.abs(x) + r); hv = Math.max(hv, Math.abs(z) + r); };
-    for (let i = 0; i < 80; i++) { const [x, z] = at(tr, i / 80 * tr.len); grow(x, z, .75); }
+    for (let i = 0; i < 80; i++) { const [x, z] = at(tr, i / 80 * tr.len); grow(x, z, .75); if (tr.rings > 1) grow(-x, z, .75); }
     tr.tubes.forEach((m, t) => { const l = tubeLen(st.cap[t]) + .25; grow(m.x + m.dx * l, m.z + m.dz * l, .45); });
     const q = tr.shape === 'kreis' ? 1.3 : .9;
     const plate = slab(rr(hu * 2, hv * 2, q), .5, mat[W.plate], .3); plate.position.y = -.57; g.add(plate);
     const rim = slab(rr(hu * 2 + .24, hv * 2 + .24, q + .12), .3, mat[W.rim], .6); rim.position.y = -.72; g.add(rim);
-    g.add(groove(tr, W.groove));
+    const rings2 = tr.rings > 1 ? [0, 1] : [0]; for (const k of rings2) g.add(groove(tr, W.groove, k));
     // Mittelinsel mit einer Mulde je Farbe
     if (tr.shape === 'acht') for (const s of [-1, 1]) { const o = slab(rr(3.25, 1.0, .49), .16 + H, mat[W.rim], .1); o.position.x = s * 3.92; g.add(o); }
-    else { const p = []; for (let i = 0; i < 140; i++) { const [x, z] = at(tr, i / 140 * tr.len, -.68); p.push(new T.Vector2(x, -z)); } g.add(slab(new T.Shape(p), .16 + H, mat[W.rim], .1)); }
+    else for (const ring of rings2) { const p = []; for (let i = 0; i < 140; i++) { const [x, z] = at(tr, i / 140 * tr.len, -.68, ring); p.push(new T.Vector2(x, -z)); } g.add(slab(new T.Shape(p), .16 + H, mat[W.rim], .1)); }
     g.userData.bowl = (k, all) => { const [x, z] = tr.bowl(k, all); return [x, .23 + H + BALL * .8, z]; };
     // Röhre: dreht sich um ihre Mündung. Gruppe p steht, Gruppe q kippt; in q zählt z von der Mündung nach außen
     const chev = new T.Shape(); [[-.16, .2], [.02, .2], [.2, 0], [.02, -.2], [-.16, -.2], [.02, 0]].forEach(([x, y], i) => i ? chev.lineTo(x, y) : chev.moveTo(x, y));
@@ -203,12 +204,18 @@ export function makeKit(renderer) {
     const ringG = new T.TorusGeometry(.33, .06, 10, 28), rings = Array.from({ length: st.cups.length }, () => { const q = new T.Mesh(ringG, mat.brass); q.rotation.x = Math.PI / 2; q.position.y = .2 + H; q.castShadow = true; g.add(q); return q; });
     // Pfeile in der Rinne zeigen die Rollrichtung
     const num = Math.round(tr.len / 2.6), chevs = [];
-    for (let i = 0; i < num; i++) { const s = (i + .5) / num * tr.len, [x, z, y] = at(tr, s), [x2, z2] = at(tr, s + .05), q = new T.Group(), c = new T.Mesh(cg, cm); c.rotation.x = -Math.PI / 2; q.add(c); q.position.set(x, .115 + H + y, z); chevs.push(c); q.rotation.y = Math.atan2(-(z2 - z), x2 - x); g.add(q); }
+    for (const ring of rings2) for (let i = 0; i < num; i++) { const s = (i + .5) / num * tr.len, [x, z, y] = at(tr, s, 0, ring), [x2, z2] = at(tr, s + .05, 0, ring), q = new T.Group(), c = new T.Mesh(cg, cm); c.rotation.x = -Math.PI / 2; q.add(c); q.position.set(x, .115 + H + y, z); chevs.push(c); q.rotation.y = Math.atan2(-(z2 - z), x2 - x); g.add(q); }
+    // Weiche des Doppelrings: Schranke zwischen den Ringen und zwei Signalscheiben
+    let sw = null; if (tr.rings > 1) {
+      const bar = new T.Mesh(new T.BoxGeometry(.16, .5, 1.25), mat.lamp), lit = new T.MeshStandardMaterial({ color: '#ff7a1a', roughness: .4 }), bridge = new T.Mesh(new T.BoxGeometry(.5, .5, 1.0), mat[W.groove]); bar.position.y = H + .3; bridge.position.y = H - .19; bar.castShadow = true; g.add(bar, bridge);
+      for (const v of [-1, 1]) { const d = new T.Mesh(new T.CylinderGeometry(.56, .62, .3, 32), mat.brass), e = new T.Mesh(new T.CylinderGeometry(.47, .47, .08, 32), lit); d.position.set(0, .15, v * 2.05); e.position.set(0, .33, v * 2.05); d.castShadow = true; g.add(d, e); for (const w of [-1, 1]) { const c = new T.Mesh(cg, new T.MeshBasicMaterial({ color: '#fff' })); c.rotation.set(-Math.PI / 2, 0, w > 0 ? 0 : Math.PI); c.position.set(w * .25, .38, v * 2.05); c.scale.setScalar(.95); g.add(c); } }
+      sw = { bar, lit, k: 0 };
+    }
     const dimG = new T.CircleGeometry(.33, 28), dimR = new T.TorusGeometry(.34, .025, 6, 28), dim = (x, z, c) => { const d = new T.Mesh(dimG, c ? new T.MeshStandardMaterial({ color: COLORS[c], roughness: .8 }) : mat.dark); d.rotation.x = -Math.PI / 2; d.position.set(x, .236 + H, z); d.receiveShadow = true; const o = new T.Mesh(dimR, mat.brass); o.rotation.x = Math.PI / 2; o.position.copy(d.position); g.add(d, o);
       if (c && symbols) { const p = new T.Group(), s = new T.Sprite(sym[c]); s.scale.setScalar(.5); p.position.copy(d.position); p.add(s); g.add(p); } };
     // Leuchtender Ring zeigt die Farbe, die als nächste fertig werden muss
     const next = new T.Mesh(new T.TorusGeometry(.4, .07, 10, 32), new T.MeshBasicMaterial({ color: '#fff3a0' })); next.rotation.x = Math.PI / 2; next.position.y = .27 + H; next.visible = false; g.add(next);
-    Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, next }); return g;
+    Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, next, sw }); return g;
   }
   return { env, mat, marble, look, table, CY, MY };
 }

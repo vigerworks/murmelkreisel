@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const root = new URL('../', import.meta.url), dir = d => readdirSync(new URL(d, root)).filter(f => /\.(woff2|png)$/.test(f)).map(f => d + f);
-const files = ['index.html', 'style.css', 'app.js', 'core.js', 'game.js', 'levels.js', 'scene.js', 'sound.js', 'three.module.min.js', 'manifest.webmanifest', ...dir('fonts/'), ...dir('icons/')];
+const files = ['index.html', 'style.css', 'app.js', 'core.js', 'game.js', 'levels.js', 'probe.js', 'scene.js', 'sound.js', 'three.module.min.js', 'manifest.webmanifest', ...dir('fonts/'), ...dir('icons/')];
 const h = createHash('sha256'); files.forEach(f => h.update(f).update(readFileSync(new URL(f, root))));
 writeFileSync(new URL('sw.js', root), `// Erzeugt mit tools/sw.mjs, nicht von Hand ändern
 const CACHE = 'murmelkreisel-${h.digest('hex').slice(0, 10)}';

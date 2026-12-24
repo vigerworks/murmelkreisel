@@ -17,12 +17,13 @@
 - 3 bis 9 Plätze auf der Bahn. Etwa jedes dritte Level startet ohne freie Röhre, dann dient die Bahn als Ablage
 - Verborgene Röhren (tauchen auf, sobald die Farbe auf ihrer Klappe fertig ist), Einbahnröhren (nehmen nichts auf), Steine (belegen Plätze auf der Bahn, je fertiger Röhre verschwindet einer), Zwillingsröhren (kippen gemeinsam)
 - Feste Reihenfolge der Farben (zu früh vollständige Röhren warten), Klappenröhren (wechseln nach jedem Zug zwischen offen und zu), Ketten aus verborgenen Röhren
+- Doppelring (Probe, drei Level P1 bis P3): Zwei Ringe mit eigenen Röhren und eigenen Plätzen. Die Weiche bleibt eine Runde offen und schickt jede kreisende Murmel einmal auf den anderen Ring. Sie kostet keinen Zug
 - 200 Level in 20 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
 
-Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück.
+Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück, `W` stellt beim Doppelring die Weiche.
 
 ## Starten
 
@@ -42,6 +43,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
 | `levels.js` | 200 Level mit geprüfter Lösung (erzeugt) |
+| `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `game.js` | Ablauf, Eingabe, Oberfläche |
 | `app.js`, `manifest.webmanifest`, `icons/` | Installation als App |
