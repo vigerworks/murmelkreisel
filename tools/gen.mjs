@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { random, solve, robust, luck, traps } from './solver.mjs';
+import { make, tap, step, settled, DS } from '../core.js';
 import { LEVELS as OLD } from '../levels.js';
 
 // sh: Bahnformen im Wechsel, x(k, d): Zusatzelemente im k-ten Level des Kapitels, h: Hinweise (Nummer im Kapitel → Text)
@@ -41,51 +42,62 @@ function plan(i) {
   return { ...base, art: big ? 'groß' : 'normal', n, f, c: big ? [6, 7] : C.c ? [C.c] : d < .12 ? [5] : d < .45 ? [5, 4] : [5, 4, 3], e: x.lock ? 0 : 1, ...x, hid: Math.min(x.hid || 0, f * 3 - 2) };
 }
 // Ab Level 101: feste Tabelle, je Zeile ein Kapitel. Form und Röhrenzahl, dann Elemente:
-// V/v gefüllte/leere verborgene Röhre, E Einbahn, S Steine, Z Zwillinge, h verdeckt, i Eis, l Farbschloss, k kurze, g lange Röhre, T keine freie Röhre
+// V/v gefüllte/leere verborgene Röhre, E Einbahn, S Steine, Z Zwillinge, h verdeckt, i Eis, l Farbschloss, k kurze, g lange Röhre, e zusätzliche leere, T keine freie Röhre,
+// dahinter wahlweise die freien Plätze auf der Bahn;
+// Q feste Reihenfolge, F Klappenröhre, C/D Kette aus zwei/drei verborgenen Röhren
 const FORM = { o: 'oval', k: 'kreis', b: 'bohne', a: 'acht' };
 const TAB = [
   ['o6 v', 'o6 V', 'k8 vh', 'o8 Vi', 'b8 vk', 'o8 Tvh', 'a8 Vh', 'k8 Vil', 'b10 Vvh', 'o10 VVih'],
   ['o6 E', 'k6 E', 'o8 Eh', 'b8 EV', 'o8 El', 'k8 EEi', 'a8 Evh', 'o10 EEgh', 'b10 EVk', 'o10 EEVih'],
   ['o6 S', 'k8 S', 'b8 Sv', 'o8 Si', 'a8 Sh', 'o8 TS', 'k8 SEh', 'o10 SVl', 'b10 TSh', 'o10 SEVh'],
   ['o6 Z', 'o8 Z', 'k8 Zh', 'b8 ZS', 'o8 Zk', 'o10 ZZi', 'k10 ZEh', 'o10 ZVg', 'b10 TZh', 'o12 ZSVh'],
-  ['o8 VE', 'k8 SZ', 'a8 SVi', 'b10 EZh', 'o10 TSV', 'k10 VZl', 'o10 EShg', 'b10 ZVik', 'a8 SVhi', 'o12 VESZh']
+  ['o8 VE', 'k8 SZ', 'a8 SVi', 'b10 EZh', 'o10 TSV', 'k10 VZl', 'o10 EShg', 'b10 ZVik', 'a8 SVhi', 'o12 VESZh'],
+  ['o6 Q', 'k6 Q', 'o8 Qh', 'b8 QS', 'o8 Qih', 'a8 QVh', 'o8 TQh', 'k10 QSgh', 'b10 QVkh', 'o10 TQSVh'],
+  ['o6 F', 'o8 F', 'k8 Fh', 'b8 FQ', 'o8 Flh', 'o10 FFZh', 'a8 FSh', 'o10 FEh', 'k10 FVih', 'b10 FFQSh'],
+  ['o8 Ce', 'k8 Ce', 'o8 Ch', 'b10 CE', 'o10 CSh', 'o10 CQkh', 'k10 Cih', 'b10 CZgh', 'o10 TCh', 'o10 DESh 345'],
+  ['o8 QE', 'k8 FS', 'a8 Cih', 'o10 ZQh', 'b10 FVgh', 'o10 TSQh', 'k10 ElFh', 'b10 ZCh', 'a8 SFQh', 'o12 QFVSh'],
+  ['o8 FZ', 'b8 QVh', 'o10 ESih', 'k10 CFh', 'b10 QZkh', 'o10 TVSh', 'o10 EEQgh', 'o10 CQh 45', 'o12 FFZih', 'o12 DQFEShe 5']
 ];
 const TIPS = {
   101: 'Neu: Unter der Klappe steckt eine Röhre. Sie taucht auf, sobald die Farbe auf der Klappe fertig ist.', 102: 'Verborgene Röhren können auch neue Murmeln mitbringen.', 106: 'Keine freie Röhre in Sicht. Welche Farbe öffnet dir eine?',
   111: 'Neu: Die Röhre mit Gitter ist eine Einbahnröhre. Murmeln kommen heraus, aber keine hinein.', 121: 'Neu: Steine belegen Plätze auf der Bahn. Mit jeder fertigen Röhre verschwindet einer.', 126: 'Volles Brett und Steine auf der Bahn: Mach schnell eine Farbe fertig.',
-  131: 'Neu: Zwillingsröhren sind verbunden und kippen immer gemeinsam.', 141: 'Ab hier trifft alles aufeinander.', 150: 'Level 150: Klappe, Gitter, Steine und Zwillinge auf einem Brett.'
+  131: 'Neu: Zwillingsröhren sind verbunden und kippen immer gemeinsam.', 141: 'Ab hier trifft alles aufeinander.', 150: 'Level 150: Klappe, Gitter, Steine und Zwillinge auf einem Brett.',
+  151: 'Neu: Die Farben müssen der Reihe nach fertig werden, so wie sie in der Mitte liegen. Der leuchtende Ring ist dran.', 153: 'Ist eine Farbe zu früh vollständig, wartet sie, bis sie an der Reihe ist.',
+  161: 'Neu: Die Klappenröhre wechselt nach jedem Zug. Grün heißt offen, Rot heißt zu.', 171: 'Neu: Ketten. In der ersten verborgenen Röhre steckt die Farbe für die nächste.', 180: 'Drei verborgene Röhren hintereinander.', 191: 'Letztes Kapitel vor der 200. Alles kann vorkommen.', 200: 'Level 200: Reihenfolge, Klappe, Einbahn, Steine und eine Dreierkette.'
 };
 const GOAL = [.75, .6, .4, .3, .25, .35, .2, .15, .1, .02];
 function plan2(i) {
-  const ch = i / 10 | 0, k = i % 10, [form, el] = TAB[ch - 10][k].split(' '), n = +form.slice(1), c = x => el.split(x).length - 1, T = c('T');
-  const vf = c('V'), ve = c('v'), one = c('E'), b = c('S') ? (n < 10 ? 2 : 3) : 0, lock = c('l'), k3 = c('k'), k5 = c('g'), e = (T || lock ? 0 : 1) + ve;
-  const f = Math.min(10, n - e - one - k3 - lock), frei = T ? (n < 10 ? [6, 7] : [7, 8]) : k < 2 ? [5] : n > 9 ? [4, 5, 6] : [4, 5];
-  return { s: FORM[form[0]], n, f, c: frei.map(x => Math.min(9, x + b)), b, e, vf, ve, one, twin: c('Z'), lock, k3, k5, hid: c('h') ? 3 + (k >> 1) + (n > 9 ? 2 : 0) : 0, ice: c('i') ? 2 + (k > 5) : 0, goal: GOAL[k] * (1 - .08 * (ch - 10)), w: ch, h: TIPS[i + 1] || '', art: el, neu: true };
+  const ch = i / 10 | 0, k = i % 10, [form, el, cups] = TAB[ch - 10][k].split(' '), n = +form.slice(1), c = x => el.split(x).length - 1, T = c('T');
+  const chain = c('D') ? 3 : c('C') ? 2 : 0, vf = c('V') + chain, ve = c('v'), one = c('E'), b = c('S') ? (n < 10 || i === 199 ? 2 : 3) : 0, lock = c('l'), k3 = c('k'), k5 = c('g'), e = (T || lock ? 0 : 1) + ve + c('e');
+  const f = Math.min(10, n - e - one - k3 - lock), frei = cups ? cups.split('').map(Number) : T ? (n < 10 ? [6, 7] : [7, 8]) : k < 2 ? [5] : ch > 14 && k > 4 ? (n > 9 ? [3, 4, 5] : [3, 4]) : n > 9 ? [4, 5, 6] : [4, 5];
+  return { s: FORM[form[0]], n, f, c: frei.map(x => Math.min(9, x + b)), b, e, vf, ve, one, chain, flap: c('F'), order: c('Q'), twin: c('Z'), lock, k3, k5, hid: c('h') ? 3 + (k >> 1) + (n > 9 ? 2 : 0) + (ch > 14 ? 2 : 0) : 0, ice: c('i') ? 2 + (k > 5) : 0, goal: GOAL[k] * (1 - .05 * (ch - 10)) * (k === 9 && ch > 14 ? 0 : 1), w: ch, h: TIPS[i + 1] || '', art: el, neu: true };
 }
 function search(i, limit) {
   const p = i < 100 ? plan(i) : plan2(i), t0 = Date.now(); let t1 = t0, best = null, gap = 9;
   while (!best || Date.now() - t0 < limit) {
     // Findet sich nichts, wird eine Farbe weniger verwendet (bei vollen Brettern länger suchen)
-    if (!best && Date.now() - t1 > (p.neu ? 60000 : p.art === 'voll' ? 90000 : 10000)) { t1 = Date.now(); p.f--; if (p.art === 'voll') p.e = 0; p.hid = Math.min(p.hid, p.f * 3 - 2); }
+    if (!best && Date.now() - t1 > (p.chain === 3 ? 200000 : p.neu ? 60000 : p.art === 'voll' ? 90000 : 10000)) { t1 = Date.now(); p.f--; if (p.art === 'voll') p.e = 0; if (p.neu) p.c = p.c.map(x => Math.max(3 + p.b, x - 1)); p.hid = Math.min(p.hid, p.f * 3 - 2); }
     const lv = random({ ...p, c: p.c[Math.random() * p.c.length | 0] });
+    // Mit verborgenen Röhren passt eine zufällige Reihenfolge selten: dann die Reihenfolge einer gefundenen Lösung vorgeben
+    if (p.order && p.vf + p.ve) { delete lv.a; const s0 = solve(lv, 1500, Math.random() * 3); if (!s0) continue; const g = make(lv), a = []; for (const t of s0) { tap(g, t); while (!settled(g)) step(g, DS, (e, _, m) => { if (e === 'lock') a.push(m[0] & 15); }); } lv.a = a; }
     for (let v = 0; v < (p.neu ? 5 : p.art === 'voll' ? 4 : 1); v++) {
       const sol = solve(lv, 1500, v * 1.5); if (!sol || !robust(lv, sol, 40)) continue;
-      const q = luck(lv, 80), g = Math.abs(q - p.goal) - (p.neu ? .8 * traps(lv, sol) : 0); if (g < gap && robust(lv, sol, 250)) { gap = g; best = { ...lv, w: p.w, ...(p.h && { h: p.h }), sol, q: +q.toFixed(2) }; } break;
+      const q = luck(lv, 80), g = Math.abs(q - p.goal) - (p.neu ? (i % 10 < 5 ? .2 : .8) * traps(lv, sol) : 0); if (g < gap && robust(lv, sol, 250)) { gap = g; best = { ...lv, w: p.w, ...(p.h && { h: p.h }), sol, q: +q.toFixed(2) }; } break;
     }
     if (best && gap < .04 + p.goal * .08) break;
   }
   return [i, best, `${i + 1}: ${p.art}, ${p.s} ${p.n} Röhren, ${p.f} Farben, ${best.c} Plätze, ${best.sol.length} Züge, planlos ${(best.q * 100).toFixed(0)} % (Ziel ${(p.goal * 100).toFixed(0)})`];
 }
 const HEAD = `// Erzeugt mit tools/gen.mjs. s Form, t Röhren (unten → oben; +16 verdeckt, +32 Eis), k Plätze, c Schalen, o Farbschloss, w Welt, h Hinweis,
-// v verborgen bis Farbe, r Einbahn, z Zwilling + 1, b Steine,
+// v verborgen bis Farbe, r Einbahn, z Zwilling + 1, b Steine, a Abfolge der Farben, f Klappe,
 // sol geprüfte Lösung (Röhrennummern), q Gewinnquote bei planlosem Tippen
 export const LEVELS = [\n`;
 if (!isMainThread) parentPort.on('message', ([i, limit]) => parentPort.postMessage(search(i, limit)));
 else { // Arbeit auf alle Prozessorkerne verteilen
   const only = process.argv.slice(2).map(Number), ANZAHL = 100 + TAB.length * 10, out = OLD.slice(0, ANZAHL), todo = Array.from({ length: ANZAHL }, (_, i) => i).filter(i => only.length ? only.includes(i + 1) : !OLD[i]); let open = todo.length;
-  const save = () => writeFileSync(new URL('../levels.js', import.meta.url), HEAD + out.filter(Boolean).map(l => '  ' + JSON.stringify(l)).join(',\n') + '\n];\n');
+  const save = () => writeFileSync(new URL('../levels.js', import.meta.url), HEAD + Array.from(out, l => '  ' + JSON.stringify(l ?? null)).join(',\n') + '\n];\n');
   for (let k = 0; k < cpus().length; k++) {
-    const w = new Worker(new URL(import.meta.url)), next = () => { if (todo.length) { const i = todo.shift(); w.postMessage([i, only.length ? 40000 : i < 100 ? 6000 : 16000]); } else w.terminate(); };
+    const w = new Worker(new URL(import.meta.url)), next = () => { if (todo.length) { const i = todo.shift(); w.postMessage([i, only.length && only.length < 12 ? 90000 : i < 100 ? 6000 : 16000]); } else w.terminate(); };
     w.on('message', ([i, lv, text]) => { out[i] = lv; console.log(text); save(); if (!--open) console.log('fertig'); next(); }); next();
   }
 }

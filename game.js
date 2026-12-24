@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES } from './scene.js';
-import { DS, at, make, copy, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, STONE, ICE } from './core.js';
+import { DS, at, make, copy, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, waits, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
 import * as snd from './sound.js';
 import * as app from './app.js';
@@ -85,6 +85,7 @@ function roll(dt) {
     const u = p.userData, list = inTube[t], pend = g.pend[t], cap = g.cap[t]; u.ang += ((pend ? UP : u.idle) - u.ang) * (1 - Math.exp(-dt * 12)); u.q.rotation.x = -u.ang;
     if (u.rise < 1 && !g.veil[t]) u.rise = Math.min(1, u.rise + dt / .55); // Klappe auf, Röhre fährt hoch
     p.visible = u.rise > 0; p.position.y = -DEEP * (1 - u.rise); if (u.hatch) { u.hatch.visible = u.rise < .4; u.hatch.scale.x = Math.max(.01, 1 - u.rise * 2.5); } u.bars.visible = !pend;
+    if (u.bulb) { const on = g.flap[t] === 1; u.door += ((on ? 1 : 0) - u.door) * (1 - Math.exp(-dt * 11)); u.slats.forEach(o => o.position.z = o.userData.z[0] + (o.userData.z[1] - o.userData.z[0]) * u.door); u.bulb.material.color.set(on ? '#2ee06a' : '#ff2a2a'); u.bulb.material.emissive.set(on ? '#0f9a3c' : '#b00000'); }
     const held = pend ? list.length - pend : 0; u.gate.visible = held > 0; if (held) u.gate.position.z = slot(held - 1, cap) - .45;
     const hit = o => { if (Math.abs(o.v) > 5) snd.knock(); o.v *= -.18; };
     for (const o of list) { o.v += ROLL * -Math.sin(u.ang) * dt; o.d += o.v * dt; }
@@ -97,6 +98,7 @@ function pose(dt) {
   dt *= speed() / PACE;
   const s = g.tr.len / g.cups.length; board.userData.rings.forEach((r, i) => { const [x, z, y] = at(g.tr, g.ph + i * s); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); });
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
+  const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(g.done, board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
   for (const r of board.userData.rods) { // Stange folgt den beiden Röhrenenden
     const [p, q] = [r.a, r.b].map((t, k) => { const u = board.userData.tubes[t].userData, m = g.tr.tubes[t], l = u.len + .2; return r.e[k].position.set(m.x + m.dx * Math.cos(u.ang) * l, kit.MY + .3 + Math.sin(u.ang) * l, m.z + m.dz * Math.cos(u.ang) * l); });
     axis.subVectors(q, p); const l = axis.length(); r.m.position.addVectors(p, q).multiplyScalar(.5); r.m.scale.y = l; r.m.quaternion.setFromUnitVectors(Y, axis.multiplyScalar(1 / l));
@@ -115,6 +117,7 @@ function event(e, t, m) {
   if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
   if (e === 'stone') { const q = board.userData.stones[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.stones[t] = null; } snd.crack(); }
   if (e === 'rise') snd.lever();
+  if (e === 'flap') snd.knock();
   if (e === 'lock') {
     // Verdeckte Murmeln, die nie oben lagen, spätestens beim Verschließen aufdecken
     for (const x of m) { const b = balls.get(id(x))?.m; if (b?.userData.hidden) { b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); } }
@@ -125,7 +128,7 @@ function event(e, t, m) {
 function build(state) {
   if (board) { scene.remove(board); board.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
   const lv = LEVELS[save.lvl - 1]; g = state; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; over = false;
-  const colors = lv.t.flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z); }
+  const colors = lv.t.flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z, g.order[k]); }
   inTube = g.tubes.map(() => []);
   const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); return o; };
   const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
@@ -147,6 +150,8 @@ function press(t) {
   if (over || t < 0) return; snd.wake();
   if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
   if (g.veil[t]) { snd.nope(); toast(`Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
+  const why = waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : '';
+  if (why) { snd.nope(); flash(t, '#ff3b2f'); return toast(why, 2600); }
   if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(full(g) ? 'Die Bahn ist voll.' : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
   push(); toast('');
   tap(g, t); flash(t, '#12cfff'); if (navigator.vibrate) try { navigator.vibrate(8); } catch { } hud();
@@ -184,6 +189,7 @@ function advance(dt) {
   }
   pose(dt); grow(dt); drift(dt);
   for (let i = glows.length - 1; i >= 0; i--) { const w = glows[i]; w.userData.k -= dt * 2.5; w.material.opacity = Math.max(0, w.userData.k) * .6; if (w.userData.k <= 0) glows.splice(i, 1); }
+  board.userData.tubes.forEach((p, t) => { const w = p.userData.glow; if (t === sel || glows.includes(w)) return; const on = waits(g, t); if (on) w.material.color.set('#ffb300'); w.material.opacity = on ? .55 : 0; });
   if (sel >= 0 && !glows.length) { const w = board.userData.tubes[sel].userData.glow; w.material.color.set('#12cfff'); w.material.opacity = .4; }
   if (!over && (won(g) || lost(g))) { endT += dt; if (endT > 1.6) { endT = 0; finish(); } } else endT = 0;
 }

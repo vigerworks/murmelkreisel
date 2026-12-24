@@ -1,5 +1,5 @@
 import { track, tubeLen, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
-const key = g => g.dir + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => m & 63).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => m & 15).sort().join() + '/' + g.veil.join();
+const key = g => g.dir + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => m & 63).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => m & 15).sort().join() + '/' + g.veil.join() + g.flap.join('');
 // Gibt die Zugfolge zurück, null ohne Lösung; solve.all = true, wenn wirklich alles durchsucht wurde
 // noise > 0 mischt die Reihenfolge der Versuche und führt so zu anderen Lösungen
 export function solve(lv, max = 6000, noise = 0, from = null) {
@@ -44,7 +44,8 @@ export function traps(lv, path, samples = 24) {
 }
 const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i; i--) { const j = R(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
 // p: s Form, n Röhren, f Farben, c Schalen, e leere Röhren, k3/k5 Zahl kurzer und langer Röhren, hid, ice, lock, d,
-// vf/ve gefüllte und leere verborgene Röhren (ve zählt zu e), one Einbahnröhren, twin Zwillingspaare, b Steine
+// vf/ve gefüllte und leere verborgene Röhren (ve zählt zu e), one Einbahnröhren, twin Zwillingspaare, b Steine,
+// chain Länge einer Kette verborgener Röhren (in vf enthalten), flap Klappenröhren, order feste Reihenfolge
 export function random(p) {
   let tight = 0;
   for (;;) {
@@ -57,13 +58,14 @@ export function random(p) {
     const v = k.map(() => 0), r = k.map(() => 0), z = k.map(() => 0), keys = mix([...col]), full4 = mix(use.filter(i => k[i] > 3 && t[i].length));
     full4.splice(0, p.one || 0).forEach(i => r[i] = 1);
     const vs = [...full4.splice(0, p.vf || 0), ...order.filter(i => !o[i] && !use.includes(i)).slice(0, p.ve || 0)];
-    for (const i of vs) { const c = keys.findIndex(x => !t[i].includes(x)); v[i] = c < 0 ? 0 : keys.splice(c, 1)[0]; } if (v.filter(Boolean).length < (p.vf || 0) + (p.ve || 0)) continue;
+    for (const i of vs) { const at = vs.indexOf(i), prev = at && at < (p.chain || 0) ? t[vs[at - 1]] : null, c = keys.findIndex(x => !t[i].includes(x) && (!prev || prev.includes(x))); v[i] = c < 0 ? 0 : keys.splice(c, 1)[0]; } if (v.filter(Boolean).length < (p.vf || 0) + (p.ve || 0)) continue;
     if (p.twin) { // nur Nachbarn, deren Enden nah beieinander liegen
       const T = track(p.s, p.n).tubes, end = i => [T[i].x + T[i].dx * tubeLen(k[i]), T[i].z + T[i].dz * tubeLen(k[i])], cand = []; for (const a of use) for (const b of use) if (a < b && !v[a] && !v[b] && Math.hypot(end(a)[0] - end(b)[0], end(a)[1] - end(b)[1]) < 3.3) cand.push([a, b]);
       let made = 0; for (const [a, b] of mix(cand)) if (made < p.twin && !z[a] && !z[b]) { z[a] = b + 1; z[b] = a + 1; made++; } if (made < p.twin) { if (++tight > 500) throw Error('keine Zwillinge möglich'); continue; }
     }
+    const fl = k.map(() => 0); full4.filter(i => !z[i]).slice(0, p.flap || 0).forEach(i => fl[i] = 1 + R(2)); if (fl.filter(Boolean).length < (p.flap || 0)) { if (++tight > 500) throw Error('kein Platz für Klappen'); continue; }
     const pos = f => mix(t.flatMap((a, i) => a.map((_, j) => [i, j]).filter(([, j]) => f(j, a))));
     pos((j, a) => j < a.length - 1).slice(0, p.hid || 0).forEach(([i, j]) => t[i][j] |= HID); pos(() => true).filter(([i, j]) => !(t[i][j] & HID)).slice(0, p.ice || 0).forEach(([i, j]) => t[i][j] |= ICE);
-    const lv = { s: p.s, t, c: p.c }; if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; return lv;
+    const lv = { s: p.s, t, c: p.c }; if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.order) lv.a = mix([...col]); return lv;
   }
 }

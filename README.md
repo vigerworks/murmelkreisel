@@ -16,7 +16,8 @@
 - Verdeckte Murmeln (zeigen ihre Farbe erst oben), Eis (taut, sobald eine Röhre fertig ist), Farbschloss (nimmt nur eine Farbe an)
 - 3 bis 9 Plätze auf der Bahn. Etwa jedes dritte Level startet ohne freie Röhre, dann dient die Bahn als Ablage
 - Verborgene Röhren (tauchen auf, sobald die Farbe auf ihrer Klappe fertig ist), Einbahnröhren (nehmen nichts auf), Steine (belegen Plätze auf der Bahn, je fertiger Röhre verschwindet einer), Zwillingsröhren (kippen gemeinsam)
-- 150 Level in 15 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel
+- Feste Reihenfolge der Farben (zu früh vollständige Röhren warten), Klappenröhren (wechseln nach jedem Zug zwischen offen und zu), Ketten aus verborgenen Röhren
+- 200 Level in 20 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
@@ -40,7 +41,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 150 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 200 Level mit geprüfter Lösung (erzeugt) |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `game.js` | Ablauf, Eingabe, Oberfläche |
 | `app.js`, `manifest.webmanifest`, `icons/` | Installation als App |

@@ -22,7 +22,12 @@ export const WORLDS = [
   { name: 'Kristallhöhle', bg: '#3c2c63', plate: 'plum', groove: 'slate', rim: 'ebony', env: .72, sun: '#e9dcff', power: 2.1, sky: '#b9a2ff', bits: ['#b8f1ff', .3, .15] },
   { name: 'Steinbruch', bg: '#b7ab98', plate: 'stone', groove: 'cherry', rim: 'slate', env: .75, sun: '#fff3dd', power: 2.5, sky: '#f3ece0' },
   { name: 'Herbst', bg: '#dd9440', plate: 'walnut', groove: 'oak', rim: 'ebony', env: .75, sun: '#ffdca6', power: 2.7, sky: '#ffe2bd', bits: ['#ffd45e', .45, -.8] },
-  { name: 'Sternenhimmel', bg: '#10173a', plate: 'slate', groove: 'plum', rim: 'ebony', env: .65, sun: '#dfe6ff', power: 2, sky: '#8ea0ff', bits: ['#ffffff', .22, .05] }
+  { name: 'Sternenhimmel', bg: '#10173a', plate: 'slate', groove: 'plum', rim: 'ebony', env: .65, sun: '#dfe6ff', power: 2, sky: '#8ea0ff', bits: ['#ffffff', .22, .05] },
+  { name: 'Dschungel', bg: '#3f9a5c', plate: 'walnut', groove: 'moss', rim: 'ebony', env: .75, sun: '#fff7cf', power: 2.6, sky: '#d9ffd9', bits: ['#d8ff8a', .3, .2] },
+  { name: 'Burg', bg: '#8b95a8', plate: 'stone', groove: 'slate', rim: 'walnut', env: .75, sun: '#fff4e0', power: 2.4, sky: '#e6ecf7' },
+  { name: 'Zitrushain', bg: '#ffe07a', plate: 'ash', groove: 'citrus', rim: 'moss', env: .8, sun: '#fffbe0', power: 2.4, sky: '#fff8d6', bits: ['#ffffff', .4, -.5] },
+  { name: 'Lavendelfeld', bg: '#b8a4ea', plate: 'birch', groove: 'plum', rim: 'walnut', env: .8, sun: '#fff0f8', power: 2.4, sky: '#f1e8ff', bits: ['#8a5cd6', .34, .25] },
+  { name: 'Polarlicht', bg: '#0f3b4a', plate: 'blue', groove: 'teal', rim: 'ebony', env: .7, sun: '#d8fff0', power: 2.1, sky: '#7dffd0', bits: ['#8affc9', .34, .35] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -69,6 +74,7 @@ export function makeKit(renderer) {
     oak: std({ map: woodTex('#dcb67e', '#93652f', '#f3d9a8') }), ash: std({ map: woodTex('#ece6da', '#b3a58d', '#ffffff') }), moss: std({ map: woodTex('#6f8f45', '#3d5722', '#9dbb6c') }),
     blue: std({ map: woodTex('#4f7fae', '#29507a', '#8bb4d8') }), slate: std({ map: woodTex('#56628c', '#343d63', '#7d89b5') }), ebony: std({ map: woodTex('#33241f', '#160d0a', '#5a4238'), roughness: .45 }),
     teal: std({ map: woodTex('#2f9a94', '#176862', '#7fd0c6') }), terra: std({ map: woodTex('#b5532c', '#7a2f14', '#e08a58') }),
+    citrus: std({ map: woodTex('#f39a2e', '#bf6812', '#ffc56e') }), lamp: std({ color: '#ff7a1a', roughness: .45 }),
     pink: std({ map: woodTex('#e489a6', '#b0506f', '#f8bccd') }), plum: std({ map: woodTex('#6d4a80', '#452b57', '#9673a8') }), stone: std({ map: woodTex('#cfc6b6', '#9d9484', '#e9e2d5') }), rock: std({ color: '#7d7a78', roughness: .95, flatShading: true }),
     gold: std({ color: '#ffc815', roughness: .3, metalness: .25 }), sign: std({ color: '#d5121e', roughness: .5 }), white: std({ color: '#ffffff', roughness: .6 }),
     bed: std({ map: woodTex('#8d6a4e', '#64452e', '#ab8767'), roughness: .8 }),
@@ -174,6 +180,10 @@ export function makeKit(renderer) {
         add(new T.CylinderGeometry(.5, .5, .1, 32), mat.sign, 0, .62, len - .05); add(new T.BoxGeometry(.66, .06, .17), mat.white, 0, .68, len - .05).userData.level = p.rotation.y; // Zeichen „Einfahrt verboten“
         for (let j = 0; j < cap; j++) { const c = new T.Mesh(cg, new T.MeshBasicMaterial({ color: '#fff' })); c.rotation.set(-Math.PI / 2, 0, Math.PI / 2); c.scale.setScalar(1.5); c.position.set(0, -.44, slot(j, cap)); q.add(c); }
       }
+      const slats = [], bulb = st.flap[i] ? add(new T.SphereGeometry(.27, 20, 14), new T.MeshStandardMaterial({ roughness: .3 }), 0, .68, len) : null;
+      if (bulb) { // Klappenröhre: Lamellen schieben sich beim Öffnen nach hinten, die Ampel zeigt den Zustand
+        add(new T.CylinderGeometry(.3, .36, .16, 20), mat.brass, 0, .52, len); for (let j = 0; j <= cap; j++) { const o = add(new T.BoxGeometry(1.16, .1, .2), mat.lamp, 0, .54, 0); o.userData.z = [j < cap ? slot(j, cap) - .45 : slot(0, cap) + .45, len - .06 + .05 * j]; slats.push(o); }
+      }
       let hatch = null; if (veil) { // Klappe über einer verborgenen Röhre, darauf die Farbe, die sie öffnet
         hatch = new T.Group(); hatch.position.set(mo.x + mo.dx * (mid + .1), 0, mo.z + mo.dz * (mid + .1)); hatch.rotation.y = p.rotation.y; g.add(hatch);
         add(new T.BoxGeometry(1.2, .14, len), mat[W.rim], 0, .07, 0, hatch); for (const s of [-1, 1]) { add(new T.BoxGeometry(.09, .2, len + .09), mat.brass, s * .6, .1, 0, hatch); add(new T.BoxGeometry(1.29, .2, .09), mat.brass, 0, .1, s * len / 2, hatch); }
@@ -185,7 +195,7 @@ export function makeKit(renderer) {
       // Verschluss fertiger Röhren
       const ck = new T.Group(); add(new T.CylinderGeometry(.58, .58, .34, 32), mat[W.rim], 0, 0, .04, ck).rotation.x = Math.PI / 2; for (let j = 0; j < 3; j++) add(new T.TorusGeometry(.51, .05, 8, 36), mat.brass, 0, 0, slot(j, cap) - .45, ck); ck.visible = false; q.add(ck);
       const glow = new T.Mesh(new T.PlaneGeometry(1.7, len + .8), new T.MeshBasicMaterial({ color: '#12cfff', transparent: true, opacity: 0, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.set(0, .015, mid + .1); p.add(glow);
-      const idle = -Math.min(.15, .42 / len); g.add(p); p.userData = { q, ck, gate, glow, bars, hatch, rise: veil ? 0 : 1, len, idle, ang: idle, seal: 0 }; return p;
+      const idle = -Math.min(.15, .42 / len); g.add(p); p.userData = { q, ck, gate, glow, bars, hatch, slats, bulb, door: st.flap[i] === 2 ? 0 : 1, rise: veil ? 0 : 1, len, idle, ang: idle, seal: 0 }; return p;
     });
     // Verbindungsstangen der Zwillinge und Steine auf der Bahn
     const rods = []; st.twin.forEach((b, a) => { if (b - 1 > a) { const m = new T.Mesh(new T.CylinderGeometry(.18, .18, 1, 16), mat.gold), e = [0, 1].map(() => { const k = new T.Mesh(new T.SphereGeometry(.3, 18, 12), mat.gold); k.castShadow = true; g.add(k); return k; }); m.castShadow = true; g.add(m); rods.push({ a, b: b - 1, m, e }); } });
@@ -194,8 +204,11 @@ export function makeKit(renderer) {
     // Pfeile in der Rinne zeigen die Rollrichtung
     const num = Math.round(tr.len / 2.6), chevs = [];
     for (let i = 0; i < num; i++) { const s = (i + .5) / num * tr.len, [x, z, y] = at(tr, s), [x2, z2] = at(tr, s + .05), q = new T.Group(), c = new T.Mesh(cg, cm); c.rotation.x = -Math.PI / 2; q.add(c); q.position.set(x, .115 + H + y, z); chevs.push(c); q.rotation.y = Math.atan2(-(z2 - z), x2 - x); g.add(q); }
-    const dimG = new T.CircleGeometry(.33, 28), dimR = new T.TorusGeometry(.34, .025, 6, 28), dim = (x, z) => { const d = new T.Mesh(dimG, mat.dark); d.rotation.x = -Math.PI / 2; d.position.set(x, .236 + H, z); d.receiveShadow = true; const o = new T.Mesh(dimR, mat.brass); o.rotation.x = Math.PI / 2; o.position.copy(d.position); g.add(d, o); };
-    Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones }); return g;
+    const dimG = new T.CircleGeometry(.33, 28), dimR = new T.TorusGeometry(.34, .025, 6, 28), dim = (x, z, c) => { const d = new T.Mesh(dimG, c ? new T.MeshStandardMaterial({ color: COLORS[c], roughness: .8 }) : mat.dark); d.rotation.x = -Math.PI / 2; d.position.set(x, .236 + H, z); d.receiveShadow = true; const o = new T.Mesh(dimR, mat.brass); o.rotation.x = Math.PI / 2; o.position.copy(d.position); g.add(d, o);
+      if (c && symbols) { const p = new T.Group(), s = new T.Sprite(sym[c]); s.scale.setScalar(.5); p.position.copy(d.position); p.add(s); g.add(p); } };
+    // Leuchtender Ring zeigt die Farbe, die als nächste fertig werden muss
+    const next = new T.Mesh(new T.TorusGeometry(.4, .07, 10, 32), new T.MeshBasicMaterial({ color: '#fff3a0' })); next.rotation.x = Math.PI / 2; next.position.y = .27 + H; next.visible = false; g.add(next);
+    Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, next }); return g;
   }
   return { env, mat, marble, look, table, CY, MY };
 }

@@ -15,5 +15,9 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   // Zwillinge kippen beide, egal welche man antippt; ist einer leer, kippt der andere allein
   g = go({ z: [2, 1, 0, 0, 0, 0], t: [[3, 1], [3, 2], [], [], [], []] }, [1], ph); assert.equal(colors(g.tubes[0]) + colors(g.tubes[1]), '33');
   g = go({ z: [2, 1, 0, 0, 0, 0], t: [[], [3, 2], [], [], [], []] }, [0], ph); assert.equal(g.tubes[1].length, 1);
+  // Feste Reihenfolge: Farbe 1 ist zuerst vollständig, wartet aber auf Farbe 2 und wird dann mit verschlossen
+  g = go({ a: [2, 1], t: [[3, 1], [1, 1, 1], [2, 2, 2], [3, 3, 2], [3], []] }, [0], ph); assert.equal(g.done, 0); assert.equal(canTap(g, 1), false); tap(g, 3); rest(g); assert.equal(g.done, 2);
+  // Klappe: im ersten Zug offen, danach zu, danach wieder offen; zu nimmt und gibt sie nichts
+  g = go({ f: [0, 1, 0, 0, 0, 0], t: [[3, 2], [3, 2], [], [], [], []] }, [0], ph); assert.equal(colors(g.tubes[1]), '322'); assert.equal(g.flap[1], 2); assert.equal(canTap(g, 1), false); tap(g, 0); rest(g); assert.equal(canTap(g, 1), true);
 }
 console.log('Regeln in Ordnung');
