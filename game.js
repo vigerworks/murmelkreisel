@@ -98,7 +98,7 @@ function roll(dt) {
 }
 function pose(dt) {
   dt *= speed() / PACE;
-  const sw = board.userData.sw; if (sw) { const on = g.cross > 0; sw.k += ((on ? 1 : 0) - sw.k) * (1 - Math.exp(-dt * 14)); sw.bar.position.y = .75 - sw.k * .75; sw.lit.color.set(on ? '#23c45e' : '#ff7a1a'); }
+  const sw = board.userData.sw; if (sw) { const on = g.cross || g.go.some(Boolean); sw.k += ((on ? 1 : 0) - sw.k) * (1 - Math.exp(-dt * 14)); sw.bar.position.y = .75 - sw.k * .75; sw.lit.color.set(on ? '#23c45e' : '#ff7a1a'); }
   board.userData.rings.forEach((r, i) => { const [s, ring] = cup(g, i), [x, z, y] = at(g.tr, s, 0, ring); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); });
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
   const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(g.done, board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
@@ -144,16 +144,17 @@ function build(state) {
 function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.traverse(o => { if (o.userData.level !== undefined) o.rotation.y = -o.userData.level - board.rotation.y; if (o.isSprite) { o.position.copy(upL); if (o.userData.turn) o.position.applyAxisAngle(Y, -o.userData.turn); } }); }
 addEventListener('resize', () => { if (board) { orient(); dirty = 3; } });
 function start(n) {
-  save.lvl = n; keep(); hist = []; sel = -1; const s = make(ALL[n - 1]); s.won = []; build(s);
+  turns = 0; save.lvl = n; keep(); hist = []; sel = -1; const s = make(ALL[n - 1]); s.won = []; build(s);
   world(WORLDS[ALL[n - 1].w]);
   $('veil').hidden = true; toast(ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
 }
-function turn() { if (over || !g.lever || g.cross > 0) return; snd.wake(); if (!canTap(g, g.tr.n)) { snd.nope(); return toast(g.pend.some(Boolean) ? 'Warte kurz, bis alle Murmeln auf der Bahn sind.' : 'Die Weiche wirkt nur, wenn Murmeln kreisen.', 2400); } push(); toast(''); tap(g, g.tr.n); snd.lever(); hud(); dirty = 3; }
+let turns = 0; // Erklärung nur bei den ersten Malen je Level
+function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.n); snd.lever(); toast(turns++ > 2 ? '' : g.cross ? 'Weiche offen: Gekippte Murmeln fahren auf den anderen Ring.' : 'Weiche zu: Gekippte Murmeln bleiben auf ihrem Ring.', 2400); hud(); dirty = 3; }
 function push() { const c = copy(g); c.pend.fill(0); hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
   if (t === -2) return turn();
   if (over || t < 0) return; snd.wake();
-  if (g.pend[t] || g.lock[t] || g.up[t] > 0 || g.cross > 0) return;
+  if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
   if (g.veil[t]) { snd.nope(); toast(`Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
   const why = waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : '';
   if (why) { snd.nope(); flash(t, '#ff3b2f'); return toast(why, 2600); }
@@ -170,7 +171,7 @@ function hud() {
   const two = g.tr.rings > 1, H = C / g.tr.rings, part = r => { const a = g.cups.slice(r * H, (r + 1) * H), n = a.filter(m => m > 0).length, b = a.filter(m => m === STONE).length; return a.map((_, i) => `<i class="${i < n ? 'f' : i >= H - b ? 's' : ''}"></i>`).join(''); };
   $('pips').innerHTML = part(0) + (two ? '<b></b>' + part(1) : ''); $('track').classList.toggle('warn', two ? [0, 1].some(r => g.cups.slice(r * H, (r + 1) * H).every(Boolean)) : n + b >= C - 1 && n > 0); $('pips').className = C > 6 ? 'many' : '';
   $('track').setAttribute('aria-label', `${n} von ${C} Schalen auf der Bahn belegt${b ? `, ${b} durch Steine blockiert` : ''}`); $('bUndo').disabled = !hist.length;
-  board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('bTurn').classList.toggle('on', g.cross > 0);
+  board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('bTurn').classList.toggle('on', g.cross); $('turnT').textContent = g.cross ? 'Offen' : 'Zu'; $('bTurn').setAttribute('aria-label', 'Weiche ' + (g.cross ? 'offen' : 'zu')); $('bTurn').setAttribute('aria-pressed', g.cross);
 }
 let tt; function toast(s, ms = 2500) { clearTimeout(tt); const e = $('toast'); if (!s) return e.classList.remove('show'); e.textContent = s; e.classList.add('show'); tt = setTimeout(() => e.classList.remove('show'), ms); }
 function card(html, on) { $('card').innerHTML = html; $('veil').hidden = false; toast(''); $('card').onclick = e => { const b = e.target.closest('[data-a]'); if (b) on(b.dataset.a); }; $('card').focus(); }
