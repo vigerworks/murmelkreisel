@@ -115,7 +115,10 @@ function event(e, t, m) {
   if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
   if (e === 'stone') { const q = board.userData.stones[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.stones[t] = null; } snd.crack(); }
   if (e === 'rise') snd.lever();
-  if (e === 'lock') { const u = board.userData.tubes[t].userData; u.seal = .75; u.n = g.done; g.won = [...g.won, { c: m[0] & 15, t }]; trophy(m[0] & 15, g.done - 1, .75); }
+  if (e === 'lock') {
+    // Verdeckte Murmeln, die nie oben lagen, spätestens beim Verschließen aufdecken
+    for (const x of m) { const b = balls.get(id(x))?.m; if (b?.userData.hidden) { b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); } }
+    const u = board.userData.tubes[t].userData; u.seal = .75; u.n = g.done; g.won = [...g.won, { c: m[0] & 15, t }]; trophy(m[0] & 15, g.done - 1, .75); }
 }
 
 /* ---------- Ablauf ---------- */
@@ -232,4 +235,4 @@ $('bSet').onclick = () => { if (!over) settings(); };
 
 app.offline(() => toast('Eine neue Version ist geladen. Sie startet beim nächsten Öffnen.', 5000));
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
-if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = g.tr.tubes[t], d = slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, LEVELS };
+if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = g.tr.tubes[t], d = slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS };
