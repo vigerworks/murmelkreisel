@@ -180,7 +180,7 @@ let endT = 0;
 function finish() {
   if (won(g)) {
     over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec && n <= LEVELS.length) save.best[n] = g.moves; if (n <= LEVELS.length) save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length, probe = n > LEVELS.length;
-    card(`<h2>${last ? `Alle ${LEVELS.length} Level geschafft!` : probe || n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[ALL[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${probe ? '' : rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last ? 1 : n === ALL.length ? LEVELS.length + 1 : n + 1));
+    card(`<h2>${last ? `Alle ${LEVELS.length} Level geschafft!` : probe || n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[ALL[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${probe ? '' : rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? PROBE.length ? 'Doppelring testen' : 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last && !PROBE.length ? 1 : n === ALL.length ? LEVELS.length + 1 : n + 1));
   } else {
     over = true; snd.nope();
     card(`<h2>${g.tr.rings < 2 && full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? g.tr.rings > 1 ? 'Beide Ringe sind voll, auch die Weiche hilft nicht mehr.' : 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? start(save.lvl) : undo());
@@ -231,20 +231,21 @@ $('bMenu').onclick = () => {
   if (over) return; const solved = Object.keys(save.best).length; let h = '';
   const item = n => { const b = save.best[n]; return `<button data-a="${n}" class="${n === save.lvl ? 'cur' : b ? 'ok' : ''}" ${isOpen(n) ? '' : 'disabled'} aria-label="Level ${n}${b ? ', gelöst' : isOpen(n) ? '' : ', gesperrt'}">${n > LEVELS.length ? 'P' + (n - LEVELS.length) : n}<small>${b ? b + ' Züge' : ''}</small></button>`; };
   const part = (name, from, to) => { let x = `<h3>${name}</h3><div class="grid">`; for (let n = from; n <= to; n++) x += item(n); return x + '</div>'; };
-  if (PROBE.length) h += part('Probe: Doppelring', LEVELS.length + 1, ALL.length);
+  const extra = PROBE.length ? part('Neu zum Testen: Doppelring', LEVELS.length + 1, ALL.length) : ''; // steht fest über der Liste
   for (let i = 0; i < LEVELS.length; i += 10) h += part(WORLDS[LEVELS[i].w].name, i + 1, Math.min(LEVELS.length, i + 10));
-  card(`<h2>${solved} von ${LEVELS.length} gelöst</h2><div id="list">${h}</div><div class="row"><button class="alt" data-a="x">Schließen</button></div>`, a => a === 'x' ? close() : start(+a));
+  card(`<h2>${solved} von ${LEVELS.length} gelöst</h2><div id="extra">${extra}</div><div id="list">${h}</div><div class="row"><button class="alt" data-a="x">Schließen</button></div>`, a => a === 'x' ? close() : start(+a));
   $('card').querySelector('.cur')?.scrollIntoView({ block: 'center' });
 };
 function settings() {
   const o = (k, s) => `<button class="opt" data-a="${k}" aria-pressed="${save[k]}"><span>${s}</span><span>${save[k] ? 'An' : 'Aus'}</span></button>`, tempo = `<button class="opt" data-a="tempo"><span>Tempo der Bahn</span><span>${TEMPO[save.tempo][0]}</span></button>`;
-  card(`<h2>Einstellungen</h2>${tempo}${o('snd', 'Klänge')}${o('sym', 'Symbole auf den Murmeln')}${o('all', 'Alle Level öffnen')}${app.installable() ? '<button class="opt" data-a="app"><span>Als App installieren</span><span>Los</span></button>' : ''}<div class="row"><button class="go" data-a="x">Fertig</button></div>`, a => {
-    if (a === 'x') return close(); if (a === 'app') { close(); return app.install(); } save[a] = a === 'tempo' ? (save.tempo + 1) % 3 : !save[a]; keep(); snd.sound.on = save.snd; if (a === 'snd') snd.wake();
+  card(`<h2>Einstellungen</h2>${tempo}${o('snd', 'Klänge')}${o('sym', 'Symbole auf den Murmeln')}${o('all', 'Alle Level öffnen')}${app.installable() ? '<button class="opt" data-a="app"><span>Als App installieren</span><span>Los</span></button>' : ''}<button class="opt" data-a="such"><span>Version <span id="ver"></span></span><span>Update suchen</span></button><div class="row"><button class="go" data-a="x">Fertig</button></div>`, a => {
+    if (a === 'x') return close(); if (a === 'app') { close(); return app.install(); } if (a === 'such') { app.search(); close(); return toast('Suche läuft. Gibt es etwas Neues, erscheint oben ein Knopf.', 4000); } save[a] = a === 'tempo' ? (save.tempo + 1) % 3 : !save[a]; keep(); snd.sound.on = save.snd; if (a === 'snd') snd.wake();
     board.traverse(m => { if (m.userData.f) kit.look(m, save.sym); }); dirty = 3; settings();
   });
+  app.version().then(v => { const e = $('ver'); if (e) e.textContent = v; });
 }
 $('bSet').onclick = () => { if (!over) settings(); };
 
-app.offline(() => toast('Eine neue Version ist geladen. Sie startet beim nächsten Öffnen.', 5000));
+app.offline(() => { $('upd').hidden = false; }); $('upd').onclick = () => location.reload();
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
 if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = g.tr.tubes[t], d = slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };

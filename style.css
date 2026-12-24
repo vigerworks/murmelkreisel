@@ -22,6 +22,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 #pips b{width:8px}
 #pips i.s{background:#8c8783;border-color:#5f5b58;border-radius:4px}
 #pips i.f{background:var(--pale);border-color:var(--pale)}
+#upd{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top,0px));transform:translateX(-50%);min-height:48px;padding:0 22px;border-radius:24px;background:var(--gold);color:var(--wood);font-weight:800;box-shadow:0 4px 0 #0000003d;z-index:1}
 #dock{position:fixed;inset:auto 0 0;padding:0 12px calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:10px;pointer-events:none}
 #dock button{pointer-events:auto;height:58px;flex:0 1 124px;border-radius:18px;background:var(--wood);color:var(--pale);font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 2px 0 #ffffff26,0 4px 0 #2b160c}
 #dock button:active,.go:active{transform:translateY(3px);box-shadow:inset 0 2px 0 #ffffff26,0 1px 0 #2b160c}
@@ -38,7 +39,8 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .go,.alt{flex:1;min-height:52px;border-radius:18px;font-weight:800;font-size:17px;padding:8px 14px}
 .go{background:#c8371e;color:#fff;box-shadow:inset 0 2px 0 #ffffff40,0 4px 0 #8a2110}
 .alt{background:#eacfa9}
-#list{max-height:min(56vh,520px);overflow-y:auto;overscroll-behavior:contain;padding-right:6px}
+#extra{margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #e2c497}#extra:empty{display:none}#extra h3{font:400 20px/1 "Lilita One",sans-serif;margin:0 0 8px}
+#list{max-height:min(42vh,420px);overflow-y:auto;overscroll-behavior:contain;padding-right:6px}
 #list h3{font:400 20px/1 "Lilita One",sans-serif;margin:16px 0 8px}#list h3:first-child{margin-top:0}
 .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .grid button{min-height:56px;border-radius:14px;background:#eacfa9;font:400 20px/1 "Lilita One",sans-serif;padding:4px 0}
