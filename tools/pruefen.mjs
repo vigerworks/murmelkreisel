@@ -11,7 +11,7 @@ LEVELS.forEach((lv, i) => {
     for (let k = 0; k < 3000; k++) {
       if (Math.random() < .05) tap(g, Math.random() * (lv.t.length + 1) | 0);
       step(g, Math.random() * DS);
-      if (g.tubes.flat().length + g.cups.filter(Boolean).length + g.done * 4 !== N) { err(`Level ${i + 1}: Murmel verloren`); break; }
+      if (g.tubes.flat().length + g.cups.filter(m => m > 0).length + g.done * 4 !== N) { err(`Level ${i + 1}: Murmel verloren`); break; }
     }
   }
 });

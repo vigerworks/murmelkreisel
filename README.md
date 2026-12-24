@@ -15,7 +15,8 @@
 - Röhren mit 3, 4 oder 5 Plätzen
 - Verdeckte Murmeln (zeigen ihre Farbe erst oben), Eis (taut, sobald eine Röhre fertig ist), Farbschloss (nimmt nur eine Farbe an)
 - 3 bis 9 Plätze auf der Bahn. Etwa jedes dritte Level startet ohne freie Röhre, dann dient die Bahn als Ablage
-- 100 Level in zehn Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan
+- Verborgene Röhren (tauchen auf, sobald die Farbe auf ihrer Klappe fertig ist), Einbahnröhren (nehmen nichts auf), Steine (belegen Plätze auf der Bahn, je fertiger Röhre verschwindet einer), Zwillingsröhren (kippen gemeinsam)
+- 150 Level in 15 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
@@ -39,7 +40,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 100 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 150 Level mit geprüfter Lösung (erzeugt) |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `game.js` | Ablauf, Eingabe, Oberfläche |
 | `app.js`, `manifest.webmanifest`, `icons/` | Installation als App |
@@ -47,6 +48,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | `sound.js` | Klänge, live erzeugt |
 | `three.module.min.js` | three.js r186 (MIT), gekürzt mit `tools/three.sh` |
 | `tools/solver.mjs` | Löser, Zeitprüfung, Schwierigkeitsmaß |
-| `tools/gen.mjs` | Levelgenerator: `npm run levels`, einzelne Level mit `npm run levels -- 7 12` |
+| `tools/gen.mjs` | Levelgenerator: `npm run levels` ergänzt fehlende Level, einzelne neu mit `npm run levels -- 7 12` |
 | `tools/pruefen.mjs` | Prüfung aller Level: `npm test` |
+| `tools/regeln.mjs` | Regeltests, laufen bei `npm test` mit |
 | `fonts/` | Lilita One und Nunito (Open Font License) |

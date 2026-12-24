@@ -1,0 +1,19 @@
+// Regeltests an kleinen, von Hand gebauten Brettern
+import assert from 'node:assert/strict';
+import { make, tap, canTap, rest, step, col, STONE, ICE, DS } from '../core.js';
+const go = (lv, taps, ph = 0) => { const g = make({ s: 'oval', c: 5, ...lv }, ph); for (const t of taps) { assert.ok(tap(g, t), 'Zug ' + t); rest(g); } return g; }, colors = a => a.map(col).join('');
+for (let ph = 0; ph < 20; ph += 1.7) {
+  let g = go({ t: [[1, 2], [], [], [3, 2], [], [1]] }, [0], ph); assert.equal(colors(g.tubes[3]), '322', 'passende vor leerer Röhre');
+  g = go({ k: [4, 3, 3, 3, 4, 3], t: [[1, 2], [], [], [], [], []] }, [0], ph); assert.equal(colors(g.tubes[4]), '2', '4er vor 3er');
+  // Einbahn: gleiche Farbe liegt oben, trotzdem kommt nichts hinein
+  g = go({ r: [0, 0, 0, 1, 0, 0], t: [[1, 2], [3], [3], [3, 2], [3], []] }, [0], ph); assert.equal(colors(g.tubes[3]), '32'); assert.equal(colors(g.tubes[5]), '2');
+  // Verborgen: erst nach Farbe 1 da, bringt ihr Eis mit
+  const lv = { v: [0, 0, 0, 1, 0, 0], t: [[2, 1], [1, 1, 1], [2, 2], [3, 3 + ICE], [2], [3, 3]] };
+  g = make({ s: 'oval', c: 5, ...lv }, ph); assert.equal(canTap(g, 3), false); tap(g, 0); rest(g); assert.equal(g.done, 1); assert.equal(g.veil[3], 0); assert.ok(g.tubes[3][1] & ICE, 'Eis bleibt');
+  // Steine: einer weniger je fertiger Röhre
+  g = go({ b: 2, t: [[2, 1], [1, 1, 1], [2, 2, 2], []] }, [0], ph); assert.equal(g.cups.filter(m => m === STONE).length, 1);
+  // Zwillinge kippen beide, egal welche man antippt; ist einer leer, kippt der andere allein
+  g = go({ z: [2, 1, 0, 0, 0, 0], t: [[3, 1], [3, 2], [], [], [], []] }, [1], ph); assert.equal(colors(g.tubes[0]) + colors(g.tubes[1]), '33');
+  g = go({ z: [2, 1, 0, 0, 0, 0], t: [[], [3, 2], [], [], [], []] }, [0], ph); assert.equal(g.tubes[1].length, 1);
+}
+console.log('Regeln in Ordnung');

@@ -56,30 +56,38 @@ export function at(tr, s, off = 0) {
 }
 
 /* ---------- Spielzustand ----------
-   Level: s Form, t Röhren (unten → oben), k Plätze je Röhre, c Schalen, o Farbschloss je Röhre (0 = keins), d Richtungshebel */
+   Level: s Form, t Röhren (unten → oben), k Plätze je Röhre, c Schalen, o Farbschloss je Röhre (0 = keins), d Richtungshebel,
+   v verborgene Röhre (Farbe, die sie öffnet), r Einbahnröhre (1 = nimmt nichts auf), z Zwilling (Nummer der Partnerröhre + 1), b Zahl der Steine auf der Bahn */
+export const STONE = -1;          // Stein in einer Schale; verschwindet mit einer fertigen Röhre
+const RISE = 5;                   // so weit läuft die Bahn, bis eine verborgene Röhre hochgefahren ist
 export const top = a => a.length ? col(a[a.length - 1]) : 0;
 export function run(a) { // so viele Murmeln rollen beim Kippen heraus: gleiche Farbe, offen, nicht vereist
   let k = 0; const c = top(a); while (k < a.length) { const m = a[a.length - 1 - k]; if (col(m) !== c || m & ICE || (k && m & HID)) break; k++; } return k;
 }
 const reveal = (g, t, ev) => { const a = g.tubes[t], m = a[a.length - 1]; if (m & HID) { a[a.length - 1] = m & ~HID; ev?.('show', t, a[a.length - 1]); } };
+// Steine gleichmäßig auf die Schalen verteilen
+function stones(lv) { const c = Array(lv.c).fill(0); for (let i = 0; i < (lv.b || 0); i++) c[Math.floor(i * lv.c / lv.b)] = STONE; return c; }
 export function make(lv, ph = 0) {
   let n = 0; const N = lv.t.length, z = () => Array(N).fill(0);
-  const g = { tr: track(lv.s, N), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d, dir: 1, tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), lock: Array(N).fill(false), pend: z(), wait: z(), cups: Array(lv.c).fill(0), ph, done: 0, moves: 0 };
+  const g = { tr: track(lv.s, N), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d, dir: 1, veil: (lv.v || z()).slice(), up: z(), oneway: lv.r || z(), twin: lv.z || z(), tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), lock: Array(N).fill(false), pend: z(), wait: z(), cups: stones(lv), ph, done: 0, moves: 0 };
   for (let t = 0; t < N; t++) reveal(g, t); return g;
 }
-export const copy = g => ({ ...g, tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), cups: g.cups.slice() });
-const takes = (g, t, c) => !g.lock[t] && !g.pend[t] && g.tubes[t].length < g.cap[t] && (!g.only[t] || g.only[t] === c);
+export const copy = g => ({ ...g, tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), veil: g.veil.slice(), up: g.up.slice(), cups: g.cups.slice() });
+const there = (g, t) => !g.lock[t] && !g.veil[t] && g.up[t] <= 0; // Röhre ist sichtbar und in Betrieb
+const takes = (g, t, c) => there(g, t) && !g.oneway[t] && !g.pend[t] && g.tubes[t].length < g.cap[t] && (!g.only[t] || g.only[t] === c);
 // Passt genau: gleiche Farbe liegt oben, oder leere Röhre mit Farbschloss in dieser Farbe
 const match = (g, t, c) => takes(g, t, c) && (g.tubes[t].length ? top(g.tubes[t]) === c : g.only[t] === c);
 // Reihenfolge der Ziele: genau passende Röhre, dann leere mit mindestens 4 Plätzen, zuletzt leere mit 3
 const free = (g, t, c) => takes(g, t, c) && !g.tubes[t].length;
 export const fits = (g, t, c) => match(g, t, c) || (free(g, t, c) && !g.tubes.some((_, i) => match(g, i, c) || (g.cap[t] < NEED && g.cap[i] >= NEED && free(g, i, c))));
 export const full = g => g.cups.every(Boolean);
-export const canTap = (g, t) => t === g.tr.n ? g.lever : !g.lock[t] && !g.pend[t] && !full(g) && run(g.tubes[t]) > 0;
+const tips = (g, t) => there(g, t) && !g.pend[t] && run(g.tubes[t]) > 0;
+const pair = (g, t) => g.twin[t] ? [t, g.twin[t] - 1] : [t]; // Zwillinge kippen gemeinsam
+export const canTap = (g, t) => t === g.tr.n ? g.lever : there(g, t) && !full(g) && !pair(g, t).some(i => g.pend[i]) && pair(g, t).some(i => tips(g, i));
 // t = Röhre, oder tr.n für den Richtungshebel
 export function tap(g, t) {
   if (!canTap(g, t)) return false;
-  if (t === g.tr.n) g.dir = -g.dir; else { g.moves++; g.pend[t] = run(g.tubes[t]); g.wait[t] = TIP; } return true;
+  if (t === g.tr.n) g.dir = -g.dir; else { g.moves++; for (const i of pair(g, t)) if (tips(g, i)) { g.pend[i] = run(g.tubes[i]); g.wait[i] = TIP; } } return true;
 }
 // Bahn um ds (höchstens DS) weiterdrehen; meldet Ereignisse an die Grafik
 export function step(g, ds, ev) {
@@ -89,12 +97,16 @@ export function step(g, ds, ev) {
     for (let t = 0; t < n; t++) {
       const d = ((mouth[t] - s) * g.dir + 2 * len) % len; if (d >= ds) continue;
       const m = g.cups[i], a = g.tubes[t];
+      if (m === STONE) continue;
       if (m) {
         if (!fits(g, t, col(m))) continue;
         a.push(m); g.cups[i] = 0; ev?.('in', t, m);
         if (a.length === NEED && a.every(x => col(x) === col(m))) {
           g.lock[t] = true; g.done++; const all = a.splice(0); ev?.('lock', t, all);
-          if (g.tubes.some(b => b.some(x => x & ICE))) { g.tubes = g.tubes.map(b => b.map(x => x & ~ICE)); ev?.('thaw', t, 0); }
+          // Eis taut nur in sichtbaren Röhren; eine jetzt auftauchende Röhre bringt ihr Eis noch mit
+          if (g.tubes.some((b, k) => !g.veil[k] && b.some(x => x & ICE))) { g.tubes = g.tubes.map((b, k) => g.veil[k] ? b : b.map(x => x & ~ICE)); ev?.('thaw', t, 0); }
+          const st = g.cups.indexOf(STONE); if (st >= 0) { g.cups[st] = 0; ev?.('stone', st, 0); }
+          g.veil.forEach((c, k) => { if (c === col(m)) { g.veil[k] = 0; g.up[k] = RISE; ev?.('rise', k, 0); } });
         }
       } else if (g.pend[t] && g.wait[t] <= 0) {
         g.cups[i] = a.pop(); g.pend[t]--; ev?.('out', t, g.cups[i]);
@@ -103,10 +115,10 @@ export function step(g, ds, ev) {
       }
     }
   }
-  for (let t = 0; t < n; t++) if (g.wait[t] > 0) g.wait[t] -= ds;
+  for (let t = 0; t < n; t++) { if (g.wait[t] > 0) g.wait[t] -= ds; if (g.up[t] > 0) g.up[t] -= ds; }
   g.ph = (g.ph + g.dir * ds + len) % len;
 }
-export const settled = g => !g.pend.some(Boolean) && !g.cups.some(m => m && g.tubes.some((_, t) => fits(g, t, col(m))));
-export const won = g => !g.cups.some(Boolean) && g.tubes.every(a => !a.length);
+export const settled = g => !g.pend.some(Boolean) && !g.up.some(u => u > 0) && !g.cups.some(m => m > 0 && g.tubes.some((_, t) => fits(g, t, col(m))));
+export const won = g => !g.cups.some(m => m > 0) && g.tubes.every(a => !a.length);
 export const lost = g => !won(g) && settled(g) && !g.tubes.some((_, t) => canTap(g, t));
 export function rest(g) { let k = 0; while (!settled(g) && k++ < 6000) step(g, DS); return g; }

@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
-import { T, makeKit, BALL, WORLDS } from './scene.js';
-import { DS, at, make, copy, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, run } from './core.js';
+import { T, makeKit, BALL, WORLDS, NAMES } from './scene.js';
+import { DS, at, make, copy, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
 import * as snd from './sound.js';
 import * as app from './app.js';
@@ -72,17 +72,19 @@ function place(m, x, y, z) { // Ziel setzen und Kugel passend zur Strecke abroll
   if (d > 1e-4) { axis.set(dz / d, 0, -dx / d); spin.setFromAxisAngle(axis, d / BALL); m.userData.m.quaternion.premultiply(spin); }
   p.set(x, y, z);
 }
-const UP = .33, ROLL = 160; // Neigung gekippt (Bogenmaß), Rollbeschleunigung
+const DEEP = 1.9, UP = .33, ROLL = 160; // Neigung gekippt (Bogenmaß), Rollbeschleunigung
 // Wechsel zwischen Bahn und Röhre: Der Abstand zum neuen Ort (off) wird in HOP Sekunden abgebaut
 function shift(o) { o.off.copy(o.m.position).sub(target(o)); o.k = 0; }
 function target(o) {
   if (o.cup >= 0) { const [x, z, y] = at(g.tr, g.ph + o.cup * g.tr.len / g.cups.length); return goal.set(x, kit.CY + y, z); }
-  const a = board.userData.tubes[o.t].userData.ang, m = g.tr.tubes[o.t], r = Math.cos(a) * o.d; return goal.set(m.x + m.dx * r, kit.MY + Math.sin(a) * o.d, m.z + m.dz * r);
+  const a = board.userData.tubes[o.t].userData.ang, m = g.tr.tubes[o.t], r = Math.cos(a) * o.d; return goal.set(m.x + m.dx * r, kit.MY + Math.sin(a) * o.d - DEEP * (1 - board.userData.tubes[o.t].userData.rise), m.z + m.dz * r);
 }
 // Röhren neigen und Murmeln darin rollen lassen; sie stoßen an Ende, Nachbarn, Riegel und Mündung an
 function roll(dt) {
   board.userData.tubes.forEach((p, t) => {
     const u = p.userData, list = inTube[t], pend = g.pend[t], cap = g.cap[t]; u.ang += ((pend ? UP : u.idle) - u.ang) * (1 - Math.exp(-dt * 12)); u.q.rotation.x = -u.ang;
+    if (u.rise < 1 && !g.veil[t]) u.rise = Math.min(1, u.rise + dt / .55); // Klappe auf, Röhre fährt hoch
+    p.visible = u.rise > 0; p.position.y = -DEEP * (1 - u.rise); if (u.hatch) { u.hatch.visible = u.rise < .4; u.hatch.scale.x = Math.max(.01, 1 - u.rise * 2.5); } u.bars.visible = !pend;
     const held = pend ? list.length - pend : 0; u.gate.visible = held > 0; if (held) u.gate.position.z = slot(held - 1, cap) - .45;
     const hit = o => { if (Math.abs(o.v) > 5) snd.knock(); o.v *= -.18; };
     for (const o of list) { o.v += ROLL * -Math.sin(u.ang) * dt; o.d += o.v * dt; }
@@ -93,10 +95,14 @@ function roll(dt) {
 }
 function pose(dt) {
   dt *= speed() / PACE;
-  const s = g.tr.len / g.cups.length; board.userData.rings.forEach((r, i) => { const [x, z, y] = at(g.tr, g.ph + i * s); r.position.set(x, .65 + y, z); });
+  const s = g.tr.len / g.cups.length; board.userData.rings.forEach((r, i) => { const [x, z, y] = at(g.tr, g.ph + i * s); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); });
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
+  for (const r of board.userData.rods) { // Stange folgt den beiden Röhrenenden
+    const [p, q] = [r.a, r.b].map((t, k) => { const u = board.userData.tubes[t].userData, m = g.tr.tubes[t], l = u.len + .2; return r.e[k].position.set(m.x + m.dx * Math.cos(u.ang) * l, kit.MY + .3 + Math.sin(u.ang) * l, m.z + m.dz * Math.cos(u.ang) * l); });
+    axis.subVectors(q, p); const l = axis.length(); r.m.position.addVectors(p, q).multiplyScalar(.5); r.m.scale.y = l; r.m.quaternion.setFromUnitVectors(Y, axis.multiplyScalar(1 / l));
+  }
   for (const o of melting) { o.s -= dt * 2.2; o.m.scale.setScalar(Math.max(.01, o.s)); if (o.s <= 0) { o.m.parent?.remove(o.m); melting.delete(o); } }
-  for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
+  for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); o.m.visible = o.cup >= 0 || board.userData.tubes[o.t].userData.rise > 0; const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
 }
 function grow(dt) { for (const f of trophies) if (f.k < 1) { f.wait -= dt; if (f.wait > 0) continue; f.k = Math.min(1, f.k + dt / .35); f.m.scale.setScalar(Math.max(.01, .78 * (1 + 2.2 * (f.k - 1) ** 3 + 1.2 * (f.k - 1) ** 2))); } }
 function trophy(c, k, wait) { const b = kit.marble(c, save.sym), [x, y, z] = board.userData.bowl(k, board.userData.colors); b.position.set(x, y, z); b.scale.setScalar(wait ? .01 : .78); b.children.forEach(s => { if (s.isSprite) s.position.copy(upL); }); board.add(b); if (wait) trophies.push({ m: b, k: 0, wait }); }
@@ -106,7 +112,9 @@ function event(e, t, m) {
   if (e === 'out') { const o = inTube[t].pop(); o.cup = g.cups.indexOf(m); shift(o); snd.tick(); }
   if (e === 'in') { const o = balls.get(id(m)); o.cup = -1; o.t = t; o.d = 0; o.v = 4; inTube[t].push(o); shift(o); snd.clack(); }
   if (e === 'show') { const b = balls.get(id(m)).m; b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); }
-  if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
+  if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
+  if (e === 'stone') { const q = board.userData.stones[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.stones[t] = null; } snd.crack(); }
+  if (e === 'rise') snd.lever();
   if (e === 'lock') { const u = board.userData.tubes[t].userData; u.seal = .75; u.n = g.done; g.won = [...g.won, { c: m[0] & 15, t }]; trophy(m[0] & 15, g.done - 1, .75); }
 }
 
@@ -115,15 +123,15 @@ function build(state) {
   if (board) { scene.remove(board); board.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
   const lv = LEVELS[save.lvl - 1]; g = state; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; over = false;
   const colors = lv.t.flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z); }
-  inTube = g.tubes.map(() => []); 
+  inTube = g.tubes.map(() => []);
   const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); return o; };
   const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
-  g.tubes.forEach((a, t) => a.forEach((m, j) => lay(m, t, j))); g.cups.forEach((m, i) => { if (m) add(m).cup = i; });
+  g.tubes.forEach((a, t) => a.forEach((m, j) => lay(m, t, j))); g.cups.forEach((m, i) => { if (m > 0) add(m).cup = i; });
   g.won.forEach(({ c, t }, k) => { for (let j = 0; j < 4; j++) lay(c + 64 * (1000 + k * 4 + j), t, j); board.userData.tubes[t].userData.ck.visible = true; trophy(c, k, 0); });
   for (const o of balls.values()) o.m.position.copy(target(o));
   camera(); orient(); pose(0); hud();
 }
-function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.traverse(o => { if (o.isSprite) { o.position.copy(upL); if (o.userData.turn) o.position.applyAxisAngle(Y, -o.userData.turn); } }); }
+function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.traverse(o => { if (o.userData.level !== undefined) o.rotation.y = -o.userData.level - board.rotation.y; if (o.isSprite) { o.position.copy(upL); if (o.userData.turn) o.position.applyAxisAngle(Y, -o.userData.turn); } }); }
 addEventListener('resize', () => { if (board) { orient(); dirty = 3; } });
 function start(n) {
   save.lvl = n; keep(); hist = []; sel = -1; const s = make(LEVELS[n - 1]); s.won = []; build(s);
@@ -134,8 +142,9 @@ function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.
 function push() { const c = copy(g); c.pend.fill(0); hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
   if (over || t < 0) return; snd.wake();
-  if (g.pend[t] || g.lock[t]) return;
-  if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(full(g) ? 'Die Bahn ist voll.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
+  if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
+  if (g.veil[t]) { snd.nope(); toast(`Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
+  if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(full(g) ? 'Die Bahn ist voll.' : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
   push(); toast('');
   tap(g, t); flash(t, '#12cfff'); if (navigator.vibrate) try { navigator.vibrate(8); } catch { } hud();
 }
@@ -144,9 +153,9 @@ const glows = [];
 function flash(t, color) { const w = board.userData.tubes[t].userData.glow; w.material.color.set(color); w.userData.k = 1; glows.push(w); dirty = 3; }
 
 function hud() {
-  $('lvl').textContent = 'Level ' + save.lvl; const n = g.cups.filter(Boolean).length, C = g.cups.length;
-  $('pips').innerHTML = g.cups.map((_, i) => `<i class="${i < n ? 'f' : ''}"></i>`).join(''); $('track').classList.toggle('warn', n >= C - 1); $('pips').className = C > 6 ? 'many' : '';
-  $('track').setAttribute('aria-label', `${n} von ${C} Schalen auf der Bahn belegt`); $('bUndo').disabled = !hist.length;
+  $('lvl').textContent = 'Level ' + save.lvl; const n = g.cups.filter(m => m > 0).length, b = g.cups.filter(m => m === STONE).length, C = g.cups.length;
+  $('pips').innerHTML = g.cups.map((_, i) => `<i class="${i < n ? 'f' : i >= C - b ? 's' : ''}"></i>`).join(''); $('track').classList.toggle('warn', n + b >= C - 1 && n > 0); $('pips').className = C > 6 ? 'many' : '';
+  $('track').setAttribute('aria-label', `${n} von ${C} Schalen auf der Bahn belegt${b ? `, ${b} durch Steine blockiert` : ''}`); $('bUndo').disabled = !hist.length;
   board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('bTurn').classList.toggle('on', g.dir < 0);
 }
 let tt; function toast(s, ms = 2500) { clearTimeout(tt); const e = $('toast'); if (!s) return e.classList.remove('show'); e.textContent = s; e.classList.add('show'); tt = setTimeout(() => e.classList.remove('show'), ms); }
@@ -157,7 +166,7 @@ let endT = 0;
 function finish() {
   if (won(g)) {
     over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec) save.best[n] = g.moves; save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length;
-    card(`<h2>${last ? 'Alle 100 Level geschafft!' : n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[LEVELS[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last ? 1 : n + 1));
+    card(`<h2>${last ? `Alle ${LEVELS.length} Level geschafft!` : n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[LEVELS[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last ? 1 : n + 1));
   } else {
     over = true; snd.nope();
     card(`<h2>${full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? start(save.lvl) : undo());
@@ -202,7 +211,7 @@ addEventListener('keydown', e => {
 });
 $('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = () => start(save.lvl);
 // Offen ist ein Level, wenn das vorige gelöst ist; in den Einstellungen lassen sich alle öffnen
-const isOpen = n => save.all || n <= save.open;
+const isOpen = n => save.all || n <= save.open || !!save.best[n - 1];
 $('bMenu').onclick = () => {
   if (over) return; const solved = Object.keys(save.best).length; let h = '';
   LEVELS.forEach((l, i) => {
