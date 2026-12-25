@@ -18,7 +18,9 @@
 - Verborgene Röhren (tauchen auf, sobald die Farbe auf ihrer Klappe fertig ist), Einbahnröhren (nehmen nichts auf), Steine (belegen Plätze auf der Bahn, je fertiger Röhre verschwindet einer), Zwillingsröhren (kippen gemeinsam)
 - Feste Reihenfolge der Farben (zu früh vollständige Röhren warten), Klappenröhren (wechseln nach jedem Zug zwischen offen und zu), Ketten aus verborgenen Röhren
 - Doppelring: Zwei Ringe mit eigenen Röhren und eigenen Plätzen. Die Weiche zeigt auf einen Ring, alles Gekippte fährt dorthin und sucht dort seine Röhre. Jede Farbe wird nur auf dem Ring fertig, in dem ihre Scheibe liegt. Umstellen kostet keinen Zug
-- 250 Level in 25 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis
+- Drehröhren: drehen sich nach jedem eigenen Kippen um, sobald alle Murmeln liegen. Das Unterste liegt dann an der Öffnung
+- Wachsende Bahn: Gesperrte Schalen tragen ein Schloss in einer Farbe und öffnen sich, sobald diese Farbe fertig ist
+- 300 Level in 30 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
@@ -42,7 +44,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 250 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 300 Level mit geprüfter Lösung (erzeugt) |
 | `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `game.js` | Ablauf, Eingabe, Oberfläche |

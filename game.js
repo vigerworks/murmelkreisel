@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
-import { T, makeKit, BALL, WORLDS, NAMES } from './scene.js';
-import { DS, at, make, copy, cup, atHome, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, waits, STONE, ICE } from './core.js';
+import { T, makeKit, BALL, WORLDS, NAMES, COLORS } from './scene.js';
+import { DS, at, make, copy, cup, atHome, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import * as snd from './sound.js';
@@ -79,8 +79,11 @@ const DEEP = 1.9, UP = .33, ROLL = 160; // Neigung gekippt (Bogenmaß), Rollbesc
 function shift(o) { o.off.copy(o.m.position).sub(target(o)); o.k = 0; }
 function target(o) {
   if (o.cup >= 0) { const [s, ring] = cup(g, o.cup), [x, z, y] = at(g.tr, s, 0, ring); return goal.set(x, kit.CY + y, z); }
-  const a = board.userData.tubes[o.t].userData.ang, m = g.tr.tubes[o.t], r = Math.cos(a) * o.d; return goal.set(m.x + m.dx * r, kit.MY + Math.sin(a) * o.d - DEEP * (1 - board.userData.tubes[o.t].userData.rise), m.z + m.dz * r);
+  const a = board.userData.tubes[o.t].userData.ang, m = g.tr.tubes[o.t], u = board.userData.tubes[o.t].userData; let d = o.d, h = 0;
+  if (u.spin > 0) { const f = u.spin * Math.PI, e = o.d - u.mid; d = u.mid + e * Math.cos(f); h = e * Math.sin(f) + lift(u); } // Röhre überschlägt sich gerade
+  const r = Math.cos(a) * d - Math.sin(a) * h; return goal.set(m.x + m.dx * r, kit.MY + Math.sin(a) * d + Math.cos(a) * h - DEEP * (1 - board.userData.tubes[o.t].userData.rise), m.z + m.dz * r);
 }
+const lift = u => Math.sin(u.spin * Math.PI) * (u.mid + .1); // so hoch muss die Drehröhre, damit sie nicht ans Brett stößt
 // Röhren neigen und Murmeln darin rollen lassen; sie stoßen an Ende, Nachbarn, Riegel und Mündung an
 function roll(dt) {
   board.userData.tubes.forEach((p, t) => {
@@ -88,6 +91,7 @@ function roll(dt) {
     if (u.rise < 1 && !g.veil[t]) u.rise = Math.min(1, u.rise + dt / .55); // Klappe auf, Röhre fährt hoch
     p.visible = u.rise > 0; p.position.y = -DEEP * (1 - u.rise); if (u.hatch) { u.hatch.visible = u.rise < .4; u.hatch.scale.x = Math.max(.01, 1 - u.rise * 2.5); } u.bars.visible = !pend;
     if (u.bulb) { const on = g.flap[t] === 1; u.door += ((on ? 1 : 0) - u.door) * (1 - Math.exp(-dt * 11)); u.slats.forEach(o => o.position.z = o.userData.z[0] + (o.userData.z[1] - o.userData.z[0]) * u.door); u.bulb.material.color.set(on ? '#2ee06a' : '#ff2a2a'); u.bulb.material.emissive.set(on ? '#0f9a3c' : '#b00000'); }
+    if (u.spin > 0) { u.spin = Math.max(0, u.spin - dt / .55); u.hub.rotation.x = -u.spin * Math.PI; u.hub.position.y = lift(u); if (u.spin > 0) return; }
     const held = pend ? list.length - pend : 0; u.gate.visible = held > 0; if (held) u.gate.position.z = slot(held - 1, cap) - .45;
     const hit = o => { if (Math.abs(o.v) > 5) snd.knock(); o.v *= -.18; };
     for (const o of list) { o.v += ROLL * -Math.sin(u.ang) * dt; o.d += o.v * dt; }
@@ -99,7 +103,7 @@ function roll(dt) {
 function pose(dt) {
   dt *= speed() / PACE;
   const sw = board.userData.sw; if (sw) { sw.k += ((g.cross ? 1 : 0) - sw.k) * (1 - Math.exp(-dt * 12)); sw.arrows.forEach(a => a.rotation.z = Math.PI * (1 - sw.k)); sw.halo.position.x = sw.cx * (1 - 2 * sw.k); }
-  board.userData.rings.forEach((r, i) => { const [s, ring] = cup(g, i), [x, z, y] = at(g.tr, s, 0, ring); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); });
+  board.userData.rings.forEach((r, i) => { const [s, ring] = cup(g, i), [x, z, y] = at(g.tr, s, 0, ring); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); const l = board.userData.lids[i]; if (l) { l.position.set(x, kit.CY - .12 + y, z); l.userData.lock.rotation.y = -board.rotation.y; } });
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
   const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(place0(g.order[g.done], g.done), board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
   for (const r of board.userData.rods) { // Stange folgt den beiden Röhrenenden
@@ -121,8 +125,10 @@ function event(e, t, m) {
   if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
   if (e === 'swap') { for (const o of balls.values()) if (o.cup === t || o.cup === m) { o.cup = o.cup === t ? m : t; shift(o); } snd.tick(); }
   if (e === 'stone') { const q = board.userData.stones[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.stones[t] = null; } snd.crack(); }
+  if (e === 'open') { const q = board.userData.lids[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.lids[t] = null; } snd.lever(); toast('Ein weiterer Platz auf der Bahn ist frei.', 2000); }
   if (e === 'rise') snd.lever();
   if (e === 'flap') snd.knock();
+  if (e === 'turn') { const u = board.userData.tubes[t].userData; u.spin = 1; inTube[t].reverse(); for (const o of inTube[t]) { o.d = u.len - o.d; o.v = 0; } snd.lever(); }
   if (e === 'lock') {
     // Verdeckte Murmeln, die nie oben lagen, spätestens beim Verschließen aufdecken
     for (const x of m) { const b = balls.get(id(x))?.m; if (b?.userData.hidden) { b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); } }
@@ -159,7 +165,7 @@ function press(t) {
   if (over || t < 0) return; snd.wake();
   if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
   if (g.veil[t]) { snd.nope(); toast(`Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
-  const why = waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : '';
+  const why = waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : g.due[t] ? 'Warte kurz, die Röhre dreht sich gleich um.' : '';
   if (why) { snd.nope(); flash(t, '#ff3b2f'); return toast(why, 2600); }
   if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(full(g, t) ? 'Die Bahn ist voll.' : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
   push(); toast('');
@@ -171,9 +177,9 @@ function flash(t, color) { const w = board.userData.tubes[t].userData.glow; w.ma
 
 function hud() {
   $('lvl').textContent = save.lvl > LEVELS.length ? 'Probe ' + (save.lvl - LEVELS.length) : 'Level ' + save.lvl; const n = g.cups.filter(m => m > 0).length, b = g.cups.filter(m => m === STONE).length, C = g.cups.length;
-  const two = g.tr.rings > 1, H = C / g.tr.rings, part = r => { const a = g.cups.slice(r * H, (r + 1) * H), n = a.filter(m => m > 0).length, b = a.filter(m => m === STONE).length; return a.map((_, i) => `<i class="${i < n ? 'f' : i >= H - b ? 's' : ''}"></i>`).join(''); };
-  $('pips').innerHTML = part(0) + (two ? '<b></b>' + part(1) : ''); $('track').classList.toggle('warn', two ? [0, 1].some(r => g.cups.slice(r * H, (r + 1) * H).every(Boolean)) : n + b >= C - 1 && n > 0); $('pips').className = C > 6 ? 'many' : '';
-  $('track').setAttribute('aria-label', `${n} von ${C} Schalen auf der Bahn belegt${b ? `, ${b} durch Steine blockiert` : ''}`); $('bUndo').disabled = !hist.length;
+  const two = g.tr.rings > 1, H = C / g.tr.rings, part = r => { const a = g.cups.slice(r * H, (r + 1) * H), n = a.filter(m => m > 0).length, b = a.filter(m => m === STONE).length, z = a.map(barred).filter(Boolean); return a.map((_, i) => i >= H - z.length ? `<i class="z" style="background:${COLORS[z[i - H + z.length]]}"></i>` : `<i class="${i < n ? 'f' : i >= H - z.length - b ? 's' : ''}"></i>`).join(''); };
+  $('pips').innerHTML = part(0) + (two ? '<b></b>' + part(1) : ''); $('track').classList.toggle('warn', two ? [0, 1].some(r => g.cups.slice(r * H, (r + 1) * H).every(Boolean)) : g.cups.filter(Boolean).length >= C - 1 && n > 0); $('pips').className = C > 6 ? 'many' : '';
+  $('track').setAttribute('aria-label', `${n} von ${C} Schalen auf der Bahn belegt${b ? `, ${b} durch Steine blockiert` : ''}${g.cups.some(barred) ? `, ${g.cups.filter(barred).length} noch gesperrt` : ''}`); $('bUndo').disabled = !hist.length;
   board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('turnT').textContent = 'nach ' + ringName(+g.cross); $('bTurn').querySelector('svg').style.transform = `rotate(${(turned ? -90 : 180) + (g.cross ? 180 : 0)}deg)`; $('bTurn').setAttribute('aria-label', 'Weiche, zeigt nach ' + ringName(+g.cross));
 }
 let tt; function toast(s, ms = 2500) { clearTimeout(tt); const e = $('toast'); if (!s) return e.classList.remove('show'); e.textContent = s; e.classList.add('show'); tt = setTimeout(() => e.classList.remove('show'), ms); }

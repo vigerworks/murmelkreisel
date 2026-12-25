@@ -1,6 +1,6 @@
 // Regeltests an kleinen, von Hand gebauten Brettern
 import assert from 'node:assert/strict';
-import { make, tap, canTap, rest, step, col, STONE, ICE, DS } from '../core.js';
+import { make, tap, canTap, rest, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
 const go = (lv, taps, ph = 0) => { const g = make({ s: 'oval', c: 5, ...lv }, ph); for (const t of taps) { assert.ok(tap(g, t), 'Zug ' + t); rest(g); } return g; }, colors = a => a.map(col).join('');
 for (let ph = 0; ph < 20; ph += 1.7) {
   let g = go({ t: [[1, 2], [], [], [3, 2], [], [1]] }, [0], ph); assert.equal(colors(g.tubes[3]), '322', 'passende vor leerer Röhre');
@@ -19,6 +19,13 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   g = go({ a: [2, 1], t: [[3, 1], [1, 1, 1], [2, 2, 2], [3, 3, 2], [3], []] }, [0], ph); assert.equal(g.done, 0); assert.equal(canTap(g, 1), false); tap(g, 3); rest(g); assert.equal(g.done, 2);
   // Klappe: im ersten Zug offen, danach zu, danach wieder offen; zu nimmt und gibt sie nichts
   g = go({ f: [0, 1, 0, 0, 0, 0], t: [[3, 2], [3, 2], [], [], [], []] }, [0], ph); assert.equal(colors(g.tubes[1]), '322'); assert.equal(g.flap[1], 2); assert.equal(canTap(g, 1), false); tap(g, 0); rest(g); assert.equal(canTap(g, 1), true);
+  // Drehröhre: dreht sich nach dem eigenen Kippen um, wenn alles liegt; fremde Züge drehen sie nicht
+  g = go({ u: [1, 0, 0, 0, 0, 0], t: [[1, 3, 4, 2], [4], [], [3, 2], [], [4, 1]] }, [0], ph); assert.equal(colors(g.tubes[0]), '431'); tap(g, 5); assert.equal(g.due[0], 0); rest(g); assert.equal(colors(g.tubes[0]), '4311'); tap(g, 0); assert.equal(canTap(g, 0), false); rest(g); assert.equal(colors(g.tubes[0]), '34');
+  // Verdecktes am Boden wird nach dem Drehen sichtbar, Eis dort sperrt
+  g = go({ u: [1, 0, 0, 0, 0, 0], t: [[1 + HID, 3, 2], [], [], [], [], []] }, [0], ph); assert.equal(g.tubes[0].at(-1) & HID, 0); g = go({ u: [1, 0, 0, 0, 0, 0], t: [[1 + ICE, 3, 2], [], [], [], [], []] }, [0], ph); assert.equal(canTap(g, 0), false);
+  // Wachsende Bahn: gesperrte Schalen nehmen nichts auf und öffnen sich mit ihrer Farbe
+  g = make({ s: 'oval', c: 3, g: [1, 2], t: [[4, 1], [1, 1, 1], [3, 2], [4, 3], [2, 4], [3, 4]] }, ph); assert.equal(g.cups.filter(m => !m).length, 1); tap(g, 0); rest(g); assert.equal(g.done, 1); assert.deepEqual(g.cups.map(barred).filter(Boolean), [2]); assert.equal(g.cups.filter(m => !m).length, 2);
+  g = make({ s: 'doppel', c: 3, g: [1, 2], y: [1, 2], t: [[1, 2], [], [], [], [], [], [], []] }, ph); assert.deepEqual([0, 3].map(o => g.cups.slice(o, o + 3).map(barred).find(Boolean)), [1, 2]);
   // Doppelring: Die Weiche zeigt anfangs auf den ersten Ring (Röhren 0-3), umgestellt auf den zweiten (4-7)
   const dl = { s: 'doppel', c: 3, t: [[1, 2], [3, 1], [3, 1], [], [2], [3, 2], [1], []] };
   g = make(dl, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[3]), '2');

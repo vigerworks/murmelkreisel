@@ -4,7 +4,11 @@ const wert = g => g.done * 5 - g.cups.filter(Boolean).length - g.tubes.reduce((s
 const key = g => g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => m & 63).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => m & 15).sort().join() + '/' + g.veil.join() + g.flap.join('');
 // Gibt die Zugfolge zurück, null ohne Lösung; solve.all = true, wenn wirklich alles durchsucht wurde
 // noise > 0 mischt die Reihenfolge der Versuche und führt so zu anderen Lösungen
-export function solve(lv, max = 6000, noise = 0, from = null) {
+// sicher = true lässt nur Züge zu, die zu jedem Zeitpunkt des Tippens dasselbe ergeben
+function gleich(g, zug) {
+  let k0 = null; for (let i = 0; i < 12; i++) { const h = copy(g); for (const t of zug) { for (let w = i * 19; w > 0; w--) step(h, DS); if (!tap(h, t)) return false; rest(h); } const k = key(h); if (k0 === null) k0 = k; else if (k !== k0) return false; } return true;
+}
+export function solve(lv, max = 6000, noise = 0, from = null, sicher = false) {
   const seen = new Set(); let n = 0; solve.all = true;
   const go = (g, path) => {
     if (won(g)) return path; if (lost(g)) return null; if (path.length > 60) { solve.all = false; return null; }
@@ -18,7 +22,7 @@ export function solve(lv, max = 6000, noise = 0, from = null) {
       next.push([flip ? [g.tr.n, t] : [t], h, wert(h) - flip * .4 + Math.random() * noise]);
     } }
     next.sort((a, b) => b[2] - a[2]);
-    for (const [t, h] of next) { const r = go(h, [...path, ...t]); if (r) return r; } return null;
+    for (const [t, h] of next) { if (sicher && (seen.has(key(h)) || !gleich(g, t))) continue; const r = go(h, [...path, ...t]); if (r) return r; } return null;
   };
   return go(from ? copy(from) : make(lv), []);
 }
@@ -58,7 +62,7 @@ export function weit(lv, offen, max = 500) {
 const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i; i--) { const j = R(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
 // p: s Form, n Röhren, f Farben, c Schalen, e leere Röhren, k3/k5 Zahl kurzer und langer Röhren, hid, ice, lock, d,
 // vf/ve gefüllte und leere verborgene Röhren (ve zählt zu e), one Einbahnröhren, twin Zwillingspaare, b Steine,
-// chain Länge einer Kette verborgener Röhren (in vf enthalten), flap Klappenröhren, order feste Reihenfolge
+// chain Länge einer Kette verborgener Röhren (in vf enthalten), flap Klappenröhren, order feste Reihenfolge, spin Drehröhren, grow gesperrte Schalen
 export function random(p) {
   let tight = 0;
   for (;;) {
@@ -83,9 +87,11 @@ export function random(p) {
       const T = track(p.s, p.n).tubes, end = i => [T[i].x + T[i].dx * tubeLen(k[i]), T[i].z + T[i].dz * tubeLen(k[i])], cand = []; for (const a of use) for (const b of use) if (a < b && !v[a] && !v[b] && Math.hypot(end(a)[0] - end(b)[0], end(a)[1] - end(b)[1]) < 3.3) cand.push([a, b]);
       let made = 0; for (const [a, b] of mix(cand)) if (made < p.twin && !z[a] && !z[b]) { z[a] = b + 1; z[b] = a + 1; made++; } if (made < p.twin) { if (++tight > 500) throw Error('keine Zwillinge möglich'); continue; }
     }
+    const sp = k.map(() => 0), dreh = full4.filter(i => !z[i] && t[i].length > 2 && t[i][0] !== t[i].at(-1)).slice(0, p.spin || 0); dreh.forEach(i => { sp[i] = 1; full4.splice(full4.indexOf(i), 1); }); if (dreh.length < (p.spin || 0)) { if (++tight > 500) throw Error('kein Platz für Drehröhren'); continue; }
     const fl = k.map(() => 0); full4.filter(i => !z[i]).slice(0, p.flap || 0).forEach(i => fl[i] = 1 + R(2)); if (fl.filter(Boolean).length < (p.flap || 0)) { if (++tight > 500) throw Error('kein Platz für Klappen'); continue; }
+    if (keys.length < (p.grow || 0)) { if (++tight > 500) throw Error('zu wenige Farben zum Freischalten'); continue; }
     const pos = f => mix(t.flatMap((a, i) => a.map((_, j) => [i, j]).filter(([, j]) => f(j, a))));
     pos((j, a) => j < a.length - 1).slice(0, p.hid || 0).forEach(([i, j]) => t[i][j] |= HID); pos(() => true).filter(([i, j]) => !(t[i][j] & HID)).slice(0, p.ice || 0).forEach(([i, j]) => t[i][j] |= ICE);
-    const lv = { s: p.s, t, c: p.c }; if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
+    const lv = { s: p.s, t, c: p.c }; if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
   }
 }
