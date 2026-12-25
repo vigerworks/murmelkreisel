@@ -86,7 +86,7 @@ export function cup(g, i) { const C = g.cups.length / g.tr.rings; return [g.ph +
    u Drehröhre (1 = dreht sich nach jedem eigenen Kippen um, das Unterste liegt dann an der Öffnung),
    g wachsende Bahn: Farbliste, jede schaltet eine gesperrte Schale frei (gesperrte zählen bei c mit; beim Doppelring abwechselnd je Ring),
    l Durchlaufröhre (1 = Neues kommt hinten hinein, gekippt wird vorn; für Neues zählt die Farbe am hinteren Ende),
-   j Plätze im Sammelglas (nicht beim Doppelring): Murmeln ohne passende Röhre rollen hinein, Zug n + 1 kippt es zurück auf die Bahn,
+   j Plätze im Sammelglas (nicht beim Doppelring): Murmeln ohne passende Röhre rollen hinein, Zug n + 1 kippt so viele zurück auf die Bahn, wie dort Platz haben,
    y Heimat der Farben beim Doppelring: Farbliste, gerade Stellen gehören zum ersten Ring, ungerade zum zweiten; nur dort wird eine Farbe fertig */
 export const STONE = -1;          // Stein in einer Schale; verschwindet mit einer fertigen Röhre
 export const barred = m => m <= -64 ? -m >> 6 : 0; // gesperrte Schale: Farbe, die sie öffnet
@@ -125,14 +125,14 @@ export const fits = (g, t, c) => match(g, t, c) || (free(g, t, c) && !g.tubes.so
 export const full = (g, t) => { const C = g.cups.length; if (g.tr.rings < 2 || t === undefined) return g.cups.every(Boolean); const r = g.tr.tubes[t].ring ? 1 : 0; return g.cups.slice(r * C / 2, (r + 1) * C / 2).every(Boolean); };
 const tips = (g, t) => there(g, t) && g.flap[t] !== 2 && !waits(g, t) && !g.pend[t] && !g.due[t] && run(g.tubes[t]) > 0;
 const pair = (g, t) => g.twin[t] ? [t, g.twin[t] - 1] : [t]; // Zwillinge kippen gemeinsam
-export const canJar = g => g.jar.length > 0 && !g.jout && !g.jin.length && g.cups.filter(m => !m).length >= g.jar.length; // Glas kippen: alles muss auf die Bahn passen
+export const canJar = g => g.jar.length > 0 && !g.jout && !g.jin.length && g.cups.some(m => !m); // Glas kippen: so viele Murmeln, wie Schalen frei sind, die ältesten zuerst
 export const canTap = (g, t) => t > g.tr.n ? canJar(g) : t === g.tr.n ? g.lever : there(g, t) && !full(g, t) && !pair(g, t).some(i => g.pend[i]) && pair(g, t).some(i => tips(g, i));
 // t = Röhre, oder tr.n für den Richtungshebel bzw. die Weiche des Doppelrings.
 // Weiche: Sie zeigt auf einen Ring (cross: false = erster, true = zweiter). Alles Gekippte fährt dorthin und sucht dort seine Röhre.
 // Jede Murmel merkt sich ihr Ziel beim Kippen (via, go), beim Umstellen fahren auch kreisende Murmeln hinüber (kick). Der Zeitpunkt des Tippens spielt so keine Rolle
 export function tap(g, t) {
   if (!canTap(g, t)) return false;
-  if (t > g.tr.n) { g.moves++; g.turn++; g.jout = g.jar.length; g.jwait = TIP * .6; } else if (t === g.tr.n) { if (g.tr.rings > 1) { g.cross = !g.cross; g.kick = true; } else g.dir = -g.dir; } else { g.moves++; g.turn++; for (const i of pair(g, t)) if (tips(g, i)) { g.pend[i] = run(g.tubes[i]); g.wait[i] = TIP; g.due[i] = g.spin[i]; g.via[i] = +(g.cross !== !!g.tr.tubes[i].ring); } } return true;
+  if (t > g.tr.n) { g.moves++; g.turn++; g.jout = Math.min(g.jar.length, g.cups.filter(m => !m).length); g.jwait = TIP * .6; } else if (t === g.tr.n) { if (g.tr.rings > 1) { g.cross = !g.cross; g.kick = true; } else g.dir = -g.dir; } else { g.moves++; g.turn++; for (const i of pair(g, t)) if (tips(g, i)) { g.pend[i] = run(g.tubes[i]); g.wait[i] = TIP; g.due[i] = g.spin[i]; g.via[i] = +(g.cross !== !!g.tr.tubes[i].ring); } } return true;
 }
 // Vollständige Röhren verschließen, bei fester Reihenfolge nur die Farbe, die dran ist; das kann weitere wartende auslösen
 function finish(g, ev) {
@@ -181,7 +181,7 @@ export function step(g, ds, ev) {
     for (let i = 0; i < C; i++) {
       const s = (g.ph + i * len / C) % len, d = ((g.tr.jar.s - s) * g.dir + 2 * len) % len, m = g.cups[i]; if (d >= ds) continue;
       if (m > 0 && g.jin.includes(id(m))) { g.jin = g.jin.filter(x => x !== id(m)); g.log = g.log.filter(x => x !== id(m)); g.jar.push(m); g.cups[i] = 0; ev?.('jin', 0, m); }
-      else if (!m && g.jout && g.jwait <= 0) { g.cups[i] = g.jar.pop(); g.jout--; g.log.push(id(g.cups[i])); ev?.('jout', 0, g.cups[i]); }
+      else if (!m && g.jout && g.jwait <= 0) { g.cups[i] = g.jar.splice(--g.jout, 1)[0]; g.log.push(id(g.cups[i])); ev?.('jout', 0, g.cups[i]); }
     }
     if (g.jwait > 0) g.jwait -= ds;
   }
@@ -190,7 +190,9 @@ export function step(g, ds, ev) {
   if (two && calm(g)) { // alles steht: offene Wünsche löschen, bei frisch geöffneter Weiche kreisende Murmeln losschicken
     g.go.fill(0); if (g.kick) { g.kick = false; g.cups.forEach((m, i) => { if (m > 0 && g.cross !== i >= H) g.go[i] = 1; }); }
   }
-  if (two) for (let k = 0; k < n; k++) if (g.pend[k] && full(g, k)) { g.pend[k] = 0; reveal(g, k, ev); }
+  // Bahn inzwischen voll: Was noch in Röhre oder Glas wartet, bleibt dort
+  for (let k = 0; k < n; k++) if (g.pend[k] && full(g, k)) { g.pend[k] = 0; reveal(g, k, ev); }
+  if (g.jout && full(g)) g.jout = 0;
   // Klappen wechseln und Drehröhren drehen, wenn alle Murmeln des Zuges angekommen sind
   if (g.turn && calm(g)) { if (g.turn & 1 && g.flap.some(Boolean)) { g.flap = g.flap.map(f => f && 3 - f); ev?.('flap', 0, 0); }
     g.turn = 0; for (let t = 0; t < n; t++) if (g.due[t]) { g.due[t] = 0; if (!g.lock[t] && g.tubes[t].length > 1) { g.tubes[t].reverse(); g.up[t] = RISE; ev?.('turn', t, 0); reveal(g, t, ev); } } // Drehröhren drehen sich um

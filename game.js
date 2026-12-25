@@ -131,7 +131,7 @@ function event(e, t, m) {
   if (e === 'out') { const o = inTube[t].pop(); o.path = 0; o.cup = g.cups.indexOf(m); shift(o); snd.tick(); }
   if (e === 'in') { const o = balls.get(id(m)); o.cup = -1; o.t = t; o.d = 0; o.v = 4; if (g.flow[t]) { o.path = 1; inTube[t].unshift(o); } else inTube[t].push(o); shift(o); snd.clack(); const a = g.tubes[t], c = m & 15; if (a.length === 4 && a.every(x => (x & 15) === c) && !atHome(g, t, c)) toast(`${NAMES[c]} ist vollständig, gehört aber auf den ${ringAdj(g.home.indexOf(c) % 2)} Ring.`, 3200); }
   if (e === 'jin') { const o = balls.get(id(m)); o.cup = -1; o.jar = g.jar.length; shift(o); snd.clack(); }
-  if (e === 'jout') { const o = balls.get(id(m)); o.jar = 0; o.cup = g.cups.indexOf(m); shift(o); snd.tick(); }
+  if (e === 'jout') { const o = balls.get(id(m)); o.jar = 0; o.cup = g.cups.indexOf(m); shift(o); for (const b of balls.values()) if (b.jar) { const k = g.jar.findIndex(x => balls.get(id(x)) === b) + 1; if (k !== b.jar) { b.jar = k; shift(b); } } snd.tick(); }
   if (e === 'show') { const b = balls.get(id(m)).m; b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); }
   if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && !o.jar && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
   if (e === 'swap') { for (const o of balls.values()) if (o.cup === t || o.cup === m) { o.cup = o.cup === t ? m : t; shift(o); } snd.tick(); }
@@ -173,7 +173,7 @@ let turns = 0; // Erklärung nur bei den ersten Malen je Level
 function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.n); snd.lever(); toast(turns++ > 2 || save.lvl > 203 ? '' : `Alles, was du kippst, fährt jetzt auf den ${ringAdj(+g.cross)} Ring.`, 2400); hud(); dirty = 3; }
 function pressJar() {
   if (over || !g.glass || g.jout) return; snd.wake(); const u = board.userData.jar.userData, glow = c => { u.glow.material.color.set(c); u.k = 1; dirty = 3; };
-  if (!canJar(g)) { snd.nope(); glow('#ff3b2f'); return toast(!g.jar.length ? 'Das Sammelglas ist leer. Murmeln ohne passende Röhre rollen von selbst hinein.' : g.jin.length ? 'Warte kurz, es rollt noch etwas ins Glas.' : `Dafür braucht die Bahn ${g.jar.length === 1 ? 'einen freien Platz' : g.jar.length + ' freie Plätze'}.`, 2800); }
+  if (!canJar(g)) { snd.nope(); glow('#ff3b2f'); return toast(!g.jar.length ? 'Das Sammelglas ist leer. Murmeln ohne passende Röhre rollen von selbst hinein.' : g.jin.length ? 'Warte kurz, es rollt noch etwas ins Glas.' : 'Die Bahn ist voll. Das Glas braucht mindestens einen freien Platz.', 2800); }
   push(); toast(''); tap(g, g.tr.n + 1); glow('#12cfff'); hud();
 }
 function push() { const c = copy(g); c.pend.fill(0); c.jout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }

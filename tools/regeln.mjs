@@ -1,6 +1,6 @@
 // Regeltests an kleinen, von Hand gebauten Brettern
 import assert from 'node:assert/strict';
-import { make, tap, canTap, rest, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
+import { make, tap, canTap, rest, settled, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
 const go = (lv, taps, ph = 0) => { const g = make({ s: 'oval', c: 5, ...lv }, ph); for (const t of taps) { assert.ok(tap(g, t), 'Zug ' + t); rest(g); } return g; }, colors = a => a.map(col).join('');
 for (let ph = 0; ph < 20; ph += 1.7) {
   let g = go({ t: [[1, 2], [], [], [3, 2], [], [1]] }, [0], ph); assert.equal(colors(g.tubes[3]), '322', 'passende vor leerer Röhre');
@@ -31,6 +31,9 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   // Sammelglas: nur was nirgends passt, rollt hinein; beim Kippen sucht alles neu, ein Rest kommt zurück
   g = go({ c: 3, j: 2, t: [[5, 4, 1, 2], [3], [3], [3], [3], [4, 3]] }, [0], ph); assert.equal(colors(g.jar), '2'); assert.equal(g.cups.some(Boolean), false); tap(g, 0); rest(g); assert.equal(colors(g.jar), '21'); assert.equal(canTap(g, 7), true); tap(g, 0); rest(g); assert.equal(colors(g.jar), '21'); assert.equal(g.cups.filter(Boolean).length, 1); assert.equal(canTap(g, 7), true);
   g = go({ c: 3, j: 2, t: [[4, 1, 2], [3], [3], [3], [3], [4, 3]] }, [0, 0, 5, 5], ph); assert.ok(g.tubes.flat().length + g.jar.length + g.cups.filter(Boolean).length === 9);
+  // Glas bei knapper Bahn: ein freier Platz genügt, das Älteste kommt zuerst, und nichts bleibt hängen
+  g = make({ s: 'oval', c: 2, j: 2, t: [[5, 4, 1, 2], [3], [3], [3], [3], [4, 3]] }, ph); for (const t of [0, 0, 0]) { tap(g, t); rest(g); } assert.equal(colors(g.jar), '21'); assert.equal(g.cups.filter(Boolean).length, 1); tap(g, 7); rest(g); assert.equal(colors(g.jar), '14'); assert.equal(colors(g.cups.filter(Boolean)), '2');
+  g = make({ s: 'oval', c: 2, j: 2, t: [[5, 4, 1, 2], [3], [3], [3], [3], [4, 3]] }, ph); for (const t of [0, 0]) { tap(g, t); rest(g); } tap(g, 7); tap(g, 0); let w = 0; while (!settled(g) && w++ < 6000) step(g, DS); assert.ok(w < 6000, 'Glas bleibt nicht hängen'); assert.equal(g.tubes.flat().length + g.jar.length + g.cups.filter(Boolean).length, 10);
   // Doppelring: Die Weiche zeigt anfangs auf den ersten Ring (Röhren 0-3), umgestellt auf den zweiten (4-7)
   const dl = { s: 'doppel', c: 3, t: [[1, 2], [3, 1], [3, 1], [], [2], [3, 2], [1], []] };
   g = make(dl, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[3]), '2');
