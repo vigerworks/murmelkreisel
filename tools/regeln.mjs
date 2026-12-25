@@ -26,6 +26,11 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   // Wachsende Bahn: gesperrte Schalen nehmen nichts auf und öffnen sich mit ihrer Farbe
   g = make({ s: 'oval', c: 3, g: [1, 2], t: [[4, 1], [1, 1, 1], [3, 2], [4, 3], [2, 4], [3, 4]] }, ph); assert.equal(g.cups.filter(m => !m).length, 1); tap(g, 0); rest(g); assert.equal(g.done, 1); assert.deepEqual(g.cups.map(barred).filter(Boolean), [2]); assert.equal(g.cups.filter(m => !m).length, 2);
   g = make({ s: 'doppel', c: 3, g: [1, 2], y: [1, 2], t: [[1, 2], [], [], [], [], [], [], []] }, ph); assert.deepEqual([0, 3].map(o => g.cups.slice(o, o + 3).map(barred).find(Boolean)), [1, 2]);
+  // Durchlaufröhre: Neues kommt hinten hinein, gekippt wird vorn, beide Enden sind sichtbar
+  g = go({ l: [0, 0, 0, 1, 0, 0], t: [[1, 2], [3], [3], [2 + HID, 3 + HID, 4], [3], []] }, [0], ph); assert.equal(colors(g.tubes[3]), '2234'); assert.equal(g.tubes[3][2] & HID, HID); assert.equal(g.tubes[3][1] & HID, 0); tap(g, 3); rest(g); assert.equal(colors(g.tubes[3]), '223'); assert.equal(colors(g.tubes[5]), '4');
+  // Sammelglas: nur was nirgends passt, rollt hinein; beim Kippen sucht alles neu, ein Rest kommt zurück
+  g = go({ c: 3, j: 2, t: [[5, 4, 1, 2], [3], [3], [3], [3], [4, 3]] }, [0], ph); assert.equal(colors(g.jar), '2'); assert.equal(g.cups.some(Boolean), false); tap(g, 0); rest(g); assert.equal(colors(g.jar), '21'); assert.equal(canTap(g, 7), true); tap(g, 0); rest(g); assert.equal(colors(g.jar), '21'); assert.equal(g.cups.filter(Boolean).length, 1); assert.equal(canTap(g, 7), true);
+  g = go({ c: 3, j: 2, t: [[4, 1, 2], [3], [3], [3], [3], [4, 3]] }, [0, 0, 5, 5], ph); assert.ok(g.tubes.flat().length + g.jar.length + g.cups.filter(Boolean).length === 9);
   // Doppelring: Die Weiche zeigt anfangs auf den ersten Ring (Röhren 0-3), umgestellt auf den zweiten (4-7)
   const dl = { s: 'doppel', c: 3, t: [[1, 2], [3, 1], [3, 1], [], [2], [3, 2], [1], []] };
   g = make(dl, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[3]), '2');

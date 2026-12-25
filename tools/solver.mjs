@@ -1,7 +1,7 @@
 import { track, tubeLen, atHome, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
 // Bewertung einer Stellung: fertige Farben, Murmeln auf der Bahn, Farbwechsel in den Röhren, Murmeln fern der Heimat
-const wert = g => g.done * 5 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
-const key = g => g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => m & 63).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => m & 15).sort().join() + '/' + g.veil.join() + g.flap.join('');
+const wert = g => g.done * 5 - g.jar.length * .8 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
+const key = g => g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => m & 63).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => m & 15).sort().join() + '/' + g.veil.join() + g.flap.join('') + (g.glass ? '/' + g.jar.map(m => m & 15).sort().join() : '');
 // Gibt die Zugfolge zurück, null ohne Lösung; solve.all = true, wenn wirklich alles durchsucht wurde
 // noise > 0 mischt die Reihenfolge der Versuche und führt so zu anderen Lösungen
 // sicher = true lässt nur Züge zu, die zu jedem Zeitpunkt des Tippens dasselbe ergeben
@@ -17,7 +17,7 @@ export function solve(lv, max = 6000, noise = 0, from = null, sicher = false) {
     // Wenden lohnt nur zusammen mit dem nächsten Tippen, deshalb als Doppelzug
     // Beim Doppelring kann das Umstellen allein schon Murmeln in Bewegung setzen
     const two = g.tr.rings > 1; if (two && !solve.fest && canTap(g, g.tr.n)) { const h = copy(g); tap(h, g.tr.n); rest(h); next.push([[g.tr.n], h, wert(h) - .4 + Math.random() * noise]); }
-    for (const flip of g.lever && !solve.fest ? [0, 1] : [0]) { const b = copy(g); if (flip) { tap(b, g.tr.n); if (two) rest(b); } for (let t = 0; t < g.tr.n; t++) if (canTap(b, t)) {
+    for (const flip of g.lever && !solve.fest ? [0, 1] : [0]) { const b = copy(g); if (flip) { tap(b, g.tr.n); if (two) rest(b); } for (let t = 0; t <= g.tr.n + 1; t++) if (t !== g.tr.n && canTap(b, t)) {
       const h = copy(b); tap(h, t); rest(h);
       next.push([flip ? [g.tr.n, t] : [t], h, wert(h) - flip * .4 + Math.random() * noise]);
     } }
@@ -40,7 +40,7 @@ export function luck(lv, tries = 150) {
   let w = 0;
   for (let i = 0; i < tries; i++) {
     const g = make(lv); let last = -1;
-    for (let k = 0; k < 80 && !won(g) && !lost(g); k++) { const o = []; for (let t = 0; t <= g.tr.n; t++) if (canTap(g, t) && (t !== last || Math.random() < .1)) o.push(t); if (!o.length) break; tap(g, last = o[Math.random() * o.length | 0]); rest(g); }
+    for (let k = 0; k < 80 && !won(g) && !lost(g); k++) { const o = []; for (let t = 0; t <= g.tr.n + 1; t++) if (canTap(g, t) && (t !== last || Math.random() < .1)) o.push(t); if (!o.length) break; tap(g, last = o[Math.random() * o.length | 0]); rest(g); }
     if (won(g)) w++;
   }
   return w / tries;
@@ -62,7 +62,7 @@ export function weit(lv, offen, max = 500) {
 const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i; i--) { const j = R(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
 // p: s Form, n Röhren, f Farben, c Schalen, e leere Röhren, k3/k5 Zahl kurzer und langer Röhren, hid, ice, lock, d,
 // vf/ve gefüllte und leere verborgene Röhren (ve zählt zu e), one Einbahnröhren, twin Zwillingspaare, b Steine,
-// chain Länge einer Kette verborgener Röhren (in vf enthalten), flap Klappenröhren, order feste Reihenfolge, spin Drehröhren, grow gesperrte Schalen
+// chain Länge einer Kette verborgener Röhren (in vf enthalten), flap Klappenröhren, order feste Reihenfolge, spin Drehröhren, grow gesperrte Schalen, flow Durchlaufröhren, jar Plätze im Sammelglas
 export function random(p) {
   let tight = 0;
   for (;;) {
@@ -88,10 +88,11 @@ export function random(p) {
       let made = 0; for (const [a, b] of mix(cand)) if (made < p.twin && !z[a] && !z[b]) { z[a] = b + 1; z[b] = a + 1; made++; } if (made < p.twin) { if (++tight > 500) throw Error('keine Zwillinge möglich'); continue; }
     }
     const sp = k.map(() => 0), dreh = full4.filter(i => !z[i] && t[i].length > 2 && t[i][0] !== t[i].at(-1)).slice(0, p.spin || 0); dreh.forEach(i => { sp[i] = 1; full4.splice(full4.indexOf(i), 1); }); if (dreh.length < (p.spin || 0)) { if (++tight > 500) throw Error('kein Platz für Drehröhren'); continue; }
+    const du = k.map(() => 0), lauf = full4.filter(i => k[i] === 4 && !z[i] && t[i].length > 2 && t[i][0] !== t[i].at(-1)).slice(0, p.flow || 0); lauf.forEach(i => { du[i] = 1; full4.splice(full4.indexOf(i), 1); }); if (lauf.length < (p.flow || 0)) { if (++tight > 500) throw Error('kein Platz für Durchlaufröhren'); continue; }
     const fl = k.map(() => 0); full4.filter(i => !z[i]).slice(0, p.flap || 0).forEach(i => fl[i] = 1 + R(2)); if (fl.filter(Boolean).length < (p.flap || 0)) { if (++tight > 500) throw Error('kein Platz für Klappen'); continue; }
     if (keys.length < (p.grow || 0)) { if (++tight > 500) throw Error('zu wenige Farben zum Freischalten'); continue; }
     const pos = f => mix(t.flatMap((a, i) => a.map((_, j) => [i, j]).filter(([, j]) => f(j, a))));
     pos((j, a) => j < a.length - 1).slice(0, p.hid || 0).forEach(([i, j]) => t[i][j] |= HID); pos(() => true).filter(([i, j]) => !(t[i][j] & HID)).slice(0, p.ice || 0).forEach(([i, j]) => t[i][j] |= ICE);
-    const lv = { s: p.s, t, c: p.c }; if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
+    const lv = { s: p.s, t, c: p.c }; if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
   }
 }

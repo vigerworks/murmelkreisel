@@ -20,12 +20,14 @@
 - Doppelring: Zwei Ringe mit eigenen Röhren und eigenen Plätzen. Die Weiche zeigt auf einen Ring, alles Gekippte fährt dorthin und sucht dort seine Röhre. Jede Farbe wird nur auf dem Ring fertig, in dem ihre Scheibe liegt. Umstellen kostet keinen Zug
 - Drehröhren: drehen sich nach jedem eigenen Kippen um, sobald alle Murmeln liegen. Das Unterste liegt dann an der Öffnung
 - Wachsende Bahn: Gesperrte Schalen tragen ein Schloss in einer Farbe und öffnen sich, sobald diese Farbe fertig ist
-- 300 Level in 30 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort
+- Durchlaufröhren: Neue Murmeln kommen hinten hinein, gekippt wird vorn. Für Neues zählt die Farbe am hinteren Ende, beide Enden sind immer aufgedeckt
+- Sammelglas mit zwei oder drei Plätzen: Was in keine Röhre passt, rollt hinein. Antippen kippt alles zurück auf die Bahn, wenn dort genug Plätze frei sind
+- 350 Level in 35 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
 
-Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück, `W` stellt beim Doppelring die Weiche.
+Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück, `W` stellt beim Doppelring die Weiche, `G` kippt das Sammelglas.
 
 ## Starten
 
@@ -44,7 +46,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 300 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 350 Level mit geprüfter Lösung (erzeugt) |
 | `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `game.js` | Ablauf, Eingabe, Oberfläche |

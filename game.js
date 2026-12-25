@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES, COLORS } from './scene.js';
-import { DS, at, make, copy, cup, atHome, tap, canTap, step, settled, won, lost, full, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
+import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, JAR, step, settled, won, lost, full, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import * as snd from './sound.js';
@@ -79,6 +79,12 @@ const DEEP = 1.9, UP = .33, ROLL = 160; // Neigung gekippt (Bogenmaß), Rollbesc
 function shift(o) { o.off.copy(o.m.position).sub(target(o)); o.k = 0; }
 function target(o) {
   if (o.cup >= 0) { const [s, ring] = cup(g, o.cup), [x, z, y] = at(g.tr, s, 0, ring); return goal.set(x, kit.CY + y, z); }
+  if (o.jar) { // im Sammelglas; beim Kippen neigt es sich zur Bahn
+    const J = g.tr.jar, q = board.userData.jar, [x, z] = q.userData.at[o.jar - 1], w = q.rotation.y, c = Math.cos(w), s = Math.sin(w); return goal.set(J.x + x * c + z * s, .78 + z * q.userData.tip * .5, J.z - x * s + z * c);
+  }
+  if (o.path > 0) { // über die Schienen nach hinten zur Durchlaufröhre
+    const m = g.tr.tubes[o.t], u = board.userData.tubes[o.t].userData, k = 1 - o.path, r = .1 + k * (u.len + .1), a = u.ang; return goal.set(m.x + m.dx * (Math.cos(a) * r - Math.sin(a) * 1.02), kit.MY + Math.sin(a) * r + Math.cos(a) * 1.02, m.z + m.dz * (Math.cos(a) * r - Math.sin(a) * 1.02));
+  }
   const a = board.userData.tubes[o.t].userData.ang, m = g.tr.tubes[o.t], u = board.userData.tubes[o.t].userData; let d = o.d, h = 0;
   if (u.spin > 0) { const f = u.spin * Math.PI, e = o.d - u.mid; d = u.mid + e * Math.cos(f); h = e * Math.sin(f) + lift(u); } // Röhre überschlägt sich gerade
   const r = Math.cos(a) * d - Math.sin(a) * h; return goal.set(m.x + m.dx * r, kit.MY + Math.sin(a) * d + Math.cos(a) * h - DEEP * (1 - board.userData.tubes[o.t].userData.rise), m.z + m.dz * r);
@@ -92,11 +98,13 @@ function roll(dt) {
     p.visible = u.rise > 0; p.position.y = -DEEP * (1 - u.rise); if (u.hatch) { u.hatch.visible = u.rise < .4; u.hatch.scale.x = Math.max(.01, 1 - u.rise * 2.5); } u.bars.visible = !pend;
     if (u.bulb) { const on = g.flap[t] === 1; u.door += ((on ? 1 : 0) - u.door) * (1 - Math.exp(-dt * 11)); u.slats.forEach(o => o.position.z = o.userData.z[0] + (o.userData.z[1] - o.userData.z[0]) * u.door); u.bulb.material.color.set(on ? '#2ee06a' : '#ff2a2a'); u.bulb.material.emissive.set(on ? '#0f9a3c' : '#b00000'); }
     if (u.spin > 0) { u.spin = Math.max(0, u.spin - dt / .55); u.hub.rotation.x = -u.spin * Math.PI; u.hub.position.y = lift(u); if (u.spin > 0) return; }
-    const held = pend ? list.length - pend : 0; u.gate.visible = held > 0; if (held) u.gate.position.z = slot(held - 1, cap) - .45;
+    const held = pend && !u.flow ? list.length - pend : 0; u.gate.visible = held > 0; if (held) u.gate.position.z = slot(held - 1, cap) - .45;
+    if (u.flow) { u.gate.visible = !pend; u.gate.position.z = .04; } // Durchlaufröhre: Riegel an der Mündung, alles rückt nach vorn
     const hit = o => { if (Math.abs(o.v) > 5) snd.knock(); o.v *= -.18; };
-    for (const o of list) { o.v += ROLL * -Math.sin(u.ang) * dt; o.d += o.v * dt; }
-    list.forEach((o, j) => { const max = Math.min(slot(0, cap), j ? list[j - 1].d - .9 : 99); if (o.d > max && o.v > 0) { o.d = max; hit(o); } });
-    for (let j = list.length - 1; j >= 0; j--) { const o = list[j], min = j < held ? slot(j, cap) : j === list.length - 1 ? .52 : list[j + 1].d + .9; if (o.d < min && o.v < 0) { o.d = min; hit(o); } }
+    for (const o of list) if (o.path > 0) { o.path -= dt / .3; o.v = 0; if (o.path <= 0) { o.path = .001; const from = target(o).clone(); o.path = 0; o.d = Math.max(u.len - .5, list.length > 1 ? list[1].d + .9 : 0); o.off.copy(from).sub(target(o)); o.k = 0; } }
+    for (const o of list) { if (o.path > 0) continue; o.v += ROLL * -Math.sin(u.ang) * dt; o.d += o.v * dt; }
+    list.forEach((o, j) => { const max = Math.min(slot(0, cap), j && !(list[j - 1].path > 0) ? list[j - 1].d - .9 : 99); if (o.path > 0) return; if (o.d > max && o.v > 0) { o.d = max; hit(o); } });
+    for (let j = list.length - 1; j >= 0; j--) { const o = list[j]; if (o.path > 0) continue; const min = j < held ? slot(j, cap) : j === list.length - 1 ? .52 : list[j + 1].d + .9; if (o.d < min && o.v < 0) { o.d = min; hit(o); } }
     if (u.seal > 0 && (u.seal -= dt) <= 0) { u.ck.visible = true; snd.pop(u.n); }
   });
 }
@@ -104,6 +112,7 @@ function pose(dt) {
   dt *= speed() / PACE;
   const sw = board.userData.sw; if (sw) { sw.k += ((g.cross ? 1 : 0) - sw.k) * (1 - Math.exp(-dt * 12)); sw.arrows.forEach(a => a.rotation.z = Math.PI * (1 - sw.k)); sw.halo.position.x = sw.cx * (1 - 2 * sw.k); }
   board.userData.rings.forEach((r, i) => { const [s, ring] = cup(g, i), [x, z, y] = at(g.tr, s, 0, ring); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); const l = board.userData.lids[i]; if (l) { l.position.set(x, kit.CY - .12 + y, z); l.userData.lock.rotation.y = -board.rotation.y; } });
+  const jr = board.userData.jar; if (jr) { jr.userData.tip += ((g.jout ? .35 : 0) - jr.userData.tip) * (1 - Math.exp(-dt * 12)); jr.rotation.x = 0; jr.children.forEach(c => { if (c !== jr.userData.glow) { c.userData.y0 ??= c.position.y; c.position.y = c.userData.y0 + c.position.z * jr.userData.tip * .5; } }); if (jr.userData.k > 0) { jr.userData.k = Math.max(0, jr.userData.k - dt * 2.5); jr.userData.glow.material.opacity = jr.userData.k * .6; } }
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
   const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(place0(g.order[g.done], g.done), board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
   for (const r of board.userData.rods) { // Stange folgt den beiden Röhrenenden
@@ -111,7 +120,7 @@ function pose(dt) {
     axis.subVectors(q, p); const l = axis.length(); r.m.position.addVectors(p, q).multiplyScalar(.5); r.m.scale.y = l; r.m.quaternion.setFromUnitVectors(Y, axis.multiplyScalar(1 / l));
   }
   for (const o of melting) { o.s -= dt * 2.2; o.m.scale.setScalar(Math.max(.01, o.s)); if (o.s <= 0) { o.m.parent?.remove(o.m); melting.delete(o); } }
-  for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); o.m.visible = o.cup >= 0 || board.userData.tubes[o.t].userData.rise > 0; const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
+  for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); o.m.visible = o.cup >= 0 || !!o.jar || board.userData.tubes[o.t].userData.rise > 0; const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
 }
 function grow(dt) { for (const f of trophies) if (f.k < 1) { f.wait -= dt; if (f.wait > 0) continue; f.k = Math.min(1, f.k + dt / .35); f.m.scale.setScalar(Math.max(.01, .78 * (1 + 2.2 * (f.k - 1) ** 3 + 1.2 * (f.k - 1) ** 2))); } }
 const place0 = (c, k) => g.home.length ? g.home.indexOf(c) : k; // Mulde: beim Doppelring die der Farbe
@@ -119,10 +128,12 @@ function trophy(c, k, wait) { const b = kit.marble(c, save.sym), [x, y, z] = boa
 
 /* ---------- Ereignisse aus dem Spielkern ---------- */
 function event(e, t, m) {
-  if (e === 'out') { const o = inTube[t].pop(); o.cup = g.cups.indexOf(m); shift(o); snd.tick(); }
-  if (e === 'in') { const o = balls.get(id(m)); o.cup = -1; o.t = t; o.d = 0; o.v = 4; inTube[t].push(o); shift(o); snd.clack(); const a = g.tubes[t], c = m & 15; if (a.length === 4 && a.every(x => (x & 15) === c) && !atHome(g, t, c)) toast(`${NAMES[c]} ist vollständig, gehört aber auf den ${ringAdj(g.home.indexOf(c) % 2)} Ring.`, 3200); }
+  if (e === 'out') { const o = inTube[t].pop(); o.path = 0; o.cup = g.cups.indexOf(m); shift(o); snd.tick(); }
+  if (e === 'in') { const o = balls.get(id(m)); o.cup = -1; o.t = t; o.d = 0; o.v = 4; if (g.flow[t]) { o.path = 1; inTube[t].unshift(o); } else inTube[t].push(o); shift(o); snd.clack(); const a = g.tubes[t], c = m & 15; if (a.length === 4 && a.every(x => (x & 15) === c) && !atHome(g, t, c)) toast(`${NAMES[c]} ist vollständig, gehört aber auf den ${ringAdj(g.home.indexOf(c) % 2)} Ring.`, 3200); }
+  if (e === 'jin') { const o = balls.get(id(m)); o.cup = -1; o.jar = g.jar.length; shift(o); snd.clack(); }
+  if (e === 'jout') { const o = balls.get(id(m)); o.jar = 0; o.cup = g.cups.indexOf(m); shift(o); snd.tick(); }
   if (e === 'show') { const b = balls.get(id(m)).m; b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); }
-  if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
+  if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && !o.jar && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
   if (e === 'swap') { for (const o of balls.values()) if (o.cup === t || o.cup === m) { o.cup = o.cup === t ? m : t; shift(o); } snd.tick(); }
   if (e === 'stone') { const q = board.userData.stones[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.stones[t] = null; } snd.crack(); }
   if (e === 'open') { const q = board.userData.lids[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.lids[t] = null; } snd.lever(); toast('Ein weiterer Platz auf der Bahn ist frei.', 2000); }
@@ -142,8 +153,9 @@ function build(state) {
   const colors = lv.t.flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z, g.home[k] || g.order[k]); }
   inTube = g.tubes.map(() => []);
   const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); return o; };
-  const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
+  const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = g.flow[t] && !g.lock[t] ? .52 + (g.tubes[t].length - 1 - j) * .9 : slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
   g.tubes.forEach((a, t) => a.forEach((m, j) => lay(m, t, j))); g.cups.forEach((m, i) => { if (m > 0) add(m).cup = i; });
+  g.jar.forEach((m, k) => { add(m).jar = k + 1; });
   g.won.forEach(({ c, t }, k) => { for (let j = 0; j < 4; j++) lay(c + 64 * (1000 + k * 4 + j), t, j); board.userData.tubes[t].userData.ck.visible = true; trophy(c, place0(c, k), 0); });
   for (const o of balls.values()) o.m.position.copy(target(o));
   camera(); orient(); pose(0); hud();
@@ -159,9 +171,14 @@ const ringAdj = k => (turned ? ['oberen', 'unteren'] : ['linken', 'rechten'])[k]
 const ringName = k => (turned ? ['oben', 'unten'] : ['links', 'rechts'])[k]; // je nach Hoch- oder Querformat
 let turns = 0; // Erklärung nur bei den ersten Malen je Level
 function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.n); snd.lever(); toast(turns++ > 2 || save.lvl > 203 ? '' : `Alles, was du kippst, fährt jetzt auf den ${ringAdj(+g.cross)} Ring.`, 2400); hud(); dirty = 3; }
-function push() { const c = copy(g); c.pend.fill(0); hist.push(c); if (hist.length > 200) hist.shift(); }
+function pressJar() {
+  if (over || !g.glass || g.jout) return; snd.wake(); const u = board.userData.jar.userData, glow = c => { u.glow.material.color.set(c); u.k = 1; dirty = 3; };
+  if (!canJar(g)) { snd.nope(); glow('#ff3b2f'); return toast(!g.jar.length ? 'Das Sammelglas ist leer. Murmeln ohne passende Röhre rollen von selbst hinein.' : g.jin.length ? 'Warte kurz, es rollt noch etwas ins Glas.' : `Dafür braucht die Bahn ${g.jar.length === 1 ? 'einen freien Platz' : g.jar.length + ' freie Plätze'}.`, 2800); }
+  push(); toast(''); tap(g, g.tr.n + 1); glow('#12cfff'); hud();
+}
+function push() { const c = copy(g); c.pend.fill(0); c.jout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
-  if (t === -2) return turn();
+  if (t === -2) return turn(); if (t === -3) return pressJar();
   if (over || t < 0) return; snd.wake();
   if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
   if (g.veil[t]) { snd.nope(); toast(`Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
@@ -222,7 +239,7 @@ function frame(t) {
 const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -.8), hit = new T.Vector3();
 function pick(e) {
   ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); if (!ray.ray.intersectPlane(plane, hit)) return -1;
-  board.worldToLocal(hit); if (g.tr.rings > 1 && Math.abs(hit.x) < .75 && Math.abs(hit.z) < 2.7) return -2; let b = -1, best = 1.15;
+  board.worldToLocal(hit); if (g.tr.rings > 1 && Math.abs(hit.x) < .75 && Math.abs(hit.z) < 2.7) return -2; if (g.glass && Math.hypot(hit.x - g.tr.jar.x, hit.z - g.tr.jar.z) < JAR + .25) return -3; let b = -1, best = 1.15;
   g.tr.tubes.forEach((m, i) => { const x = hit.x - m.x, z = hit.z - m.z, l = tubeLen(g.cap[i]), a = Math.min(l, Math.max(.3, x * m.dx + z * m.dz)), q = Math.hypot(x - m.dx * a, z - m.dz * a); if (q < best) { best = q; b = i; } }); return b;
 }
 function unsel() { if (sel >= 0) board.userData.tubes[sel].userData.glow.material.opacity = 0; sel = -1; dirty = 3; }
@@ -232,7 +249,7 @@ addEventListener('keydown', e => {
   const n = g.tr.n, d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
   if (d) { const s = sel; unsel(); sel = s < 0 ? 0 : (s + d + n) % n; e.preventDefault(); }
   else if ((e.key === ' ' || e.key === 'Enter') && sel >= 0 && e.target.tagName !== 'BUTTON') { press(sel); e.preventDefault(); }
-  else if (e.key === 'z' || e.key === 'Backspace') undo(); else if (e.key === 'w') turn();
+  else if (e.key === 'z' || e.key === 'Backspace') undo(); else if (e.key === 'w') turn(); else if (e.key === 'g') pressJar();
 });
 $('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = () => start(save.lvl);
 // Offen ist ein Level, wenn das vorige gelöst ist; in den Einstellungen lassen sich alle öffnen
@@ -258,4 +275,4 @@ $('bSet').onclick = () => { if (!over) settings(); };
 
 app.offline(() => { $('upd').hidden = false; }); $('upd').onclick = () => location.reload();
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
-if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = g.tr.tubes[t], d = slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };
+if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };
