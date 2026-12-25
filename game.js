@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES, COLORS } from './scene.js';
-import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, JAR, step, settled, won, lost, full, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
+import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, JAR, step, settled, won, lost, full, blocked, room, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import * as snd from './sound.js';
@@ -168,6 +168,7 @@ function start(n) {
   $('veil').hidden = true; toast(ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
 }
 const ringAdj = k => (turned ? ['oberen', 'unteren'] : ['linken', 'rechten'])[k];
+const ringNom = k => ringAdj(k).slice(0, -1); // „der obere Ring“
 const ringName = k => (turned ? ['oben', 'unten'] : ['links', 'rechts'])[k]; // je nach Hoch- oder Querformat
 let turns = 0; // Erklärung nur bei den ersten Malen je Level
 function turn() { if (over || !g.lever) return; snd.wake(); push(); tap(g, g.tr.n); snd.lever(); toast(turns++ > 2 || save.lvl > 203 ? '' : `Alles, was du kippst, fährt jetzt auf den ${ringAdj(+g.cross)} Ring.`, 2400); hud(); dirty = 3; }
@@ -184,7 +185,7 @@ function press(t) {
   if (g.veil[t]) { snd.nope(); toast(`Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
   const why = waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : g.due[t] ? 'Warte kurz, die Röhre dreht sich gleich um.' : '';
   if (why) { snd.nope(); flash(t, '#ff3b2f'); return toast(why, 2600); }
-  if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(full(g, t) ? 'Die Bahn ist voll.' : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
+  if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(blocked(g, t) ? g.tr.rings < 2 ? 'Die Bahn ist voll.' : `Der ${ringNom(+g.cross)} Ring ist voll.${room(g, 1 - g.cross) > 0 ? ' Stell die Weiche um oder schaff dort Platz.' : ''}` : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
   push(); toast('');
   tap(g, t); flash(t, '#12cfff'); if (navigator.vibrate) try { navigator.vibrate(8); } catch { } hud();
 }

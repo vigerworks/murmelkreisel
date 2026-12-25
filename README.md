@@ -17,7 +17,7 @@
 - 3 bis 9 Plätze auf der Bahn. Etwa jedes dritte Level startet ohne freie Röhre, dann dient die Bahn als Ablage
 - Verborgene Röhren (tauchen auf, sobald die Farbe auf ihrer Klappe fertig ist), Einbahnröhren (nehmen nichts auf), Steine (belegen Plätze auf der Bahn, je fertiger Röhre verschwindet einer), Zwillingsröhren (kippen gemeinsam)
 - Feste Reihenfolge der Farben (zu früh vollständige Röhren warten), Klappenröhren (wechseln nach jedem Zug zwischen offen und zu), Ketten aus verborgenen Röhren
-- Doppelring: Zwei Ringe mit eigenen Röhren und eigenen Plätzen. Die Weiche zeigt auf einen Ring, alles Gekippte fährt dorthin und sucht dort seine Röhre. Jede Farbe wird nur auf dem Ring fertig, in dem ihre Scheibe liegt. Umstellen kostet keinen Zug
+- Doppelring: Zwei Ringe mit eigenen Röhren und eigenen Plätzen. Die Weiche zeigt auf einen Ring, alles Gekippte fährt dorthin und sucht dort seine Röhre. Ist er voll, lässt sich dorthin nichts kippen. Kreisende Murmeln wechseln hinüber, sobald dort eine Röhre für sie passt. Jede Farbe wird nur auf dem Ring fertig, in dem ihre Scheibe liegt. Umstellen kostet keinen Zug
 - Drehröhren: drehen sich nach jedem eigenen Kippen um, sobald alle Murmeln liegen. Das Unterste liegt dann an der Öffnung
 - Wachsende Bahn: Gesperrte Schalen tragen ein Schloss in einer Farbe und öffnen sich, sobald diese Farbe fertig ist
 - Durchlaufröhren: Neue Murmeln kommen hinten hinein, gekippt wird vorn. Für Neues zählt die Farbe am hinteren Ende, beide Enden sind immer aufgedeckt

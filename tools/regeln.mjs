@@ -41,6 +41,15 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   g = make(dl, ph); tap(g, 4); rest(g); assert.equal(colors(g.tubes[0]), '122', 'vom zweiten auf den ersten Ring');
   // Umstellen während der Fahrt ändert für Murmeln, die schon unterwegs zu einer Röhre sind, nichts
   for (const w of [1, 9, 25, 40]) { g = make(dl, ph); tap(g, 0); for (let i = 0; i < w; i++) step(g, DS); tap(g, 8); rest(g); assert.equal(colors(g.tubes[3]), '2', 'Umstellen nach ' + w); }
+  // Ist der angezeigte Ring voll, wird nichts angenommen; nach dem Umstellen geht es auf dem eigenen Ring. Es kippen nur so viele, wie Platz haben
+  g = make({ s: 'doppel', c: 2, t: [[1, 2], [3, 4], [9, 3, 3, 3], [5], [6, 7], [6, 8], [6], [6]] }, ph); for (const t of [8, 0, 1]) { assert.ok(tap(g, t)); rest(g); } assert.equal(colors(g.cups.slice(2).filter(Boolean)).split('').sort().join(''), '24'); assert.equal(canTap(g, 2), false); tap(g, 8); rest(g); assert.equal(g.cups.slice(0, 2).some(Boolean), false); assert.ok(tap(g, 2)); rest(g); assert.equal(g.done, 1);
+  // Kreisende Murmeln wechseln, sobald auf dem angezeigten Ring etwas passt, auch wenn er voll ist (dann im Tausch)
+  g = make({ s: 'doppel', c: 2, t: [[1, 2], [3, 4], [9, 5], [5], [6, 7], [6, 8], [6, 2], [6]] }, ph); for (const t of [0, 1]) { tap(g, t); rest(g); } assert.equal(g.cups.slice(0, 2).every(Boolean), true); tap(g, 8); rest(g); assert.equal(colors(g.tubes[6]), '622'); assert.equal(g.cups.filter(Boolean).length, 1);
+  // Drei gleiche kippen vollständig hinüber, auch wenn nur ein Platz frei ist und drüben eine Röhre wartet; ein voller eigener Ring versperrt den Weg nicht
+  g = make({ s: 'doppel', c: 2, t: [[9, 3, 3, 3], [1], [1], [1], [6, 4], [6, 3], [5], [6]] }, ph); tap(g, 8); tap(g, 4); rest(g); tap(g, 0); rest(g); assert.equal(colors(g.tubes[5]) + colors(g.tubes[0]), '63339');
+  g = make({ s: 'doppel', c: 2, t: [[1, 2], [1, 4], [9, 7], [5], [6, 8], [6], [6], [6]] }, ph); for (const t of [0, 1, 8, 4]) { assert.ok(tap(g, t)); rest(g); } assert.equal(g.cups.filter(Boolean).length, 3); assert.ok(tap(g, 2)); rest(g); assert.equal(g.tubes[2].length, 1); assert.ok(g.cups.slice(2).some(m => col(m) === 7), 'gekippte Murmel auf dem Zielring');
+  // Schnell auf beiden Ringen getippt: Röhren mit entgegengesetztem Ziel blockieren sich nicht
+  for (let w = 0; w < 30; w += 5) { g = make({ s: 'doppel', c: 2, t: [[1, 2], [1, 4, 4], [9, 7], [5], [6, 8, 8], [6, 3], [6], [6]] }, ph); tap(g, 0); for (const t of [4, 8, 1]) { for (let i = 0; i < w; i++) step(g, DS); tap(g, t); } let q = 0; while (!settled(g) && q++ < 6000) step(g, DS); assert.ok(q < 6000, 'blockiert sich'); }
   // Heimat: vier gleiche schließen nur auf dem richtigen Ring (Farbe 1 gehört auf den zweiten) und lassen sich sonst weiterkippen
   g = make({ s: 'doppel', c: 5, y: [2, 1], t: [[2, 1], [1, 1, 1], [2, 2, 2], [], [], [], [], []] }, ph); tap(g, 0); rest(g); assert.equal(g.done, 0); tap(g, 8); assert.ok(tap(g, 1)); rest(g); assert.equal(g.done, 1);
 }
