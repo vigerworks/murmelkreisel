@@ -4,8 +4,9 @@ import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR } from './core.js
 export { T };
 
 export const BALL = .44;
-export const COLORS = [0, '#d8203a', '#ffd000', '#1759d6', '#0d8a4c', '#8a34c9', '#f7f4ee', '#12bfd0', '#ff66a8', '#262a33', '#9be02a'];
-export const NAMES = ['', 'Rot', 'Gelb', 'Blau', 'Grün', 'Violett', 'Weiß', 'Türkis', 'Pink', 'Schwarz', 'Hellgrün'];
+export const COLORS = [0, '#d8203a', '#ffd000', '#1759d6', '#0d8a4c', '#8a34c9', '#f7f4ee', '#12bfd0', '#ff66a8', '#262a33', '#9be02a', '#d8203a', '#ffd000', '#1759d6', '#0d8a4c'];
+export const PLAIN = 10; // ab 11 gestreifte Sorten
+export const NAMES = ['', 'Rot', 'Gelb', 'Blau', 'Grün', 'Violett', 'Weiß', 'Türkis', 'Pink', 'Schwarz', 'Hellgrün', 'Rot gestreift', 'Gelb gestreift', 'Blau gestreift', 'Grün gestreift'];
 // Welten: Hintergrund, Hölzer (Brett, Rinne, Rahmen), Licht, Flocken
 export const WORLDS = [
   { name: 'Werkstatt', bg: '#8ec7d2', plate: 'birch', groove: 'cherry', rim: 'walnut', env: .75, sun: '#fff1d8', power: 2.5, sky: '#ffffff' },
@@ -42,7 +43,12 @@ export const WORLDS = [
   { name: 'Bambuswald', bg: '#9cc069', plate: 'birch', groove: 'moss', rim: 'oak', env: .78, sun: '#fbffd8', power: 2.4, sky: '#eaffd2', bits: ['#f3ffc9', .32, -.3] },
   { name: 'Schokoladenfabrik', bg: '#e8b39b', plate: 'walnut', groove: 'birch', rim: 'ebony', env: .78, sun: '#fff0de', power: 2.5, sky: '#ffe9dc', bits: ['#ffffff', .3, -.4] },
   { name: 'Bibliothek', bg: '#6a3b34', plate: 'cherry', groove: 'slate', rim: 'walnut', env: .74, sun: '#ffe6bd', power: 2.5, sky: '#ffd8b5', bits: ['#ffdf9e', .22, .1] },
-  { name: 'Nordmeer', bg: '#2d5573', plate: 'slate', groove: 'teal', rim: 'ash', env: .78, sun: '#eaf6ff', power: 2.3, sky: '#bfe3ff', bits: ['#ffffff', .42, -1.3] }
+  { name: 'Nordmeer', bg: '#2d5573', plate: 'slate', groove: 'teal', rim: 'ash', env: .78, sun: '#eaf6ff', power: 2.3, sky: '#bfe3ff', bits: ['#ffffff', .42, -1.3] },
+  { name: 'Zirkus', bg: '#f0c04a', plate: 'birch', groove: 'blue', rim: 'coral', env: .8, sun: '#fff6d8', power: 2.5, sky: '#fff3cf', bits: ['#ffffff', .36, -.4] },
+  { name: 'Bonbonladen', bg: '#f7a8c4', plate: 'ash', groove: 'teal', rim: 'pink', env: .82, sun: '#fff4f0', power: 2.4, sky: '#fff0f6', bits: ['#ffffff', .4, .3] },
+  { name: 'Güterbahnhof', bg: '#8d9aa6', plate: 'oak', groove: 'slate', rim: 'walnut', env: .76, sun: '#fff2dc', power: 2.5, sky: '#e8eef4', bits: ['#ffffff', .5, .35] },
+  { name: 'Bergdorf', bg: '#7fb3a2', plate: 'cherry', groove: 'ash', rim: 'moss', env: .78, sun: '#fff8e2', power: 2.5, sky: '#e6fff4', bits: ['#ffffff', .34, -.6] },
+  { name: 'Feuerwerk', bg: '#1b1740', plate: 'slate', groove: 'pink', rim: 'ebony', env: .7, sun: '#ffe9f2', power: 2.2, sky: '#a894ff', bits: ['#ffd76a', .34, .7] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -106,12 +112,18 @@ export function makeKit(renderer) {
     }
   }));
   const glass = map => new T.MeshPhysicalMaterial({ map, roughness: .16, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.1 });
+  const stripes = c => tex(canvas(256, 128, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; for (let i = 0; i < 5; i++) g.fillRect((i + .28) * w / 5, 0, w / 5 * .44, h); }));
+  const disc = (c, roughness) => { // Farbscheibe; gestreifte Sorten mit Streifen
+    if (c <= PLAIN) return new T.MeshStandardMaterial({ color: COLORS[c], roughness });
+    return new T.MeshStandardMaterial({ roughness, map: tex(canvas(64, 64, g => { g.fillStyle = COLORS[c]; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.fillRect(12, 0, 12, 64); g.fillRect(40, 0, 12, 64); })) });
+  };
   const ballMat = COLORS.map((c, i) => {
     if (!i) return null; const k = new T.Color(c), l = k.clone().lerp(new T.Color('#fff'), .28), d = k.clone().lerp(new T.Color(i === 6 ? '#9db4c8' : i === 9 ? '#8fa0c0' : '#000'), .3);
+    if (i > PLAIN) return glass(stripes(c)); // breite weiße Streifen, aus jeder Lage zu erkennen
     return glass(swirl(c, '#' + l.getHexString(), '#' + d.getHexString()));
   });
   const grey = new T.MeshPhysicalMaterial({ color: '#8b8580', roughness: .5, clearcoat: .4 });
-  const sym = ['', 'kreis', 'dreieck', 'quadrat', 'stern', 'raute', 'kreuz', 'ring', 'herz', 'plus', 'balken', 'frage'].map((n, i) => n && new T.SpriteMaterial({
+  const sym = ['', 'kreis', 'dreieck', 'quadrat', 'stern', 'raute', 'kreuz', 'ring', 'herz', 'plus', 'balken', 'kreis', 'quadrat', 'raute', 'stern', 'frage'].map((n, i) => n && new T.SpriteMaterial({
     depthTest: true, map: tex(canvas(96, 96, g => {
       g.translate(48, 48); g.fillStyle = i === 6 || i === 2 || i === 10 ? '#26313d' : '#fff'; g.strokeStyle = g.fillStyle; g.lineWidth = 11; g.lineCap = 'round'; g.beginPath();
       const poly = (k, r1, r2 = r1, o = 0) => { for (let j = 0; j < k; j++) { const a = j / k * 6.2832 - 1.5708 + o, r = j % 2 ? r2 : r1; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); };
@@ -136,7 +148,7 @@ export function makeKit(renderer) {
   }
   function look(g, symbols) {
     const u = g.userData; u.m.material = u.hidden ? grey : ballMat[u.f];
-    u.s.material = sym[u.hidden ? 11 : u.f]; u.s.visible = u.hidden || symbols; u.s.scale.setScalar(u.hidden ? .64 : .5);
+    u.s.material = sym[u.hidden ? 15 : u.f]; u.s.visible = u.hidden || symbols; u.s.scale.setScalar(u.hidden ? .64 : .5);
   }
   function flat(geo, scale, ox) { // Holzmaserung von oben auflegen
     const p = geo.attributes.position, uv = geo.attributes.uv;
@@ -168,11 +180,11 @@ export function makeKit(renderer) {
   function table(st, W, symbols) {
     const tr = st.tr, g = new T.Group(); let hu = 0, hv = 0; const grow = (x, z, r) => { hu = Math.max(hu, Math.abs(x) + r); hv = Math.max(hv, Math.abs(z) + r); };
     for (let i = 0; i < 80; i++) { const [x, z] = at(tr, i / 80 * tr.len); grow(x, z, .75); if (tr.rings > 1) grow(-x, z, .75); }
-    tr.tubes.forEach((m, t) => { const l = tubeLen(st.cap[t]) + .25; grow(m.x + m.dx * l, m.z + m.dz * l, .45); }); if (st.glass) grow(tr.jar.x, tr.jar.z, JAR + .12);
+    tr.tubes.forEach((m, t) => { const l = tubeLen(st.cap[t]) + .25; grow(m.x + m.dx * l, m.z + m.dz * l, .45); }); if (st.glass || st.rail) grow(tr.jar.x, tr.jar.z, JAR + .12);
     const q = tr.shape === 'kreis' ? 1.3 : .9;
     const plate = slab(rr(hu * 2, hv * 2, q), .5, mat[W.plate], .3); plate.position.y = -.57; g.add(plate);
     const rim = slab(rr(hu * 2 + .24, hv * 2 + .24, q + .12), .3, mat[W.rim], .6); rim.position.y = -.72; g.add(rim);
-    const rings2 = tr.rings > 1 ? [0, 1] : [0]; for (const k of rings2) g.add(groove(tr, W.groove, k, !!st.glass));
+    const rings2 = tr.rings > 1 ? [0, 1] : [0]; for (const k of rings2) g.add(groove(tr, W.groove, k, !!(st.glass || st.rail)));
     // Mittelinsel mit einer Mulde je Farbe
     if (tr.shape === 'acht') for (const s of [-1, 1]) { const o = slab(rr(3.25, 1.0, .49), .16 + H, mat[W.rim], .1); o.position.x = s * 3.92; g.add(o); }
     else for (const ring of rings2) { const p = []; for (let i = 0; i < 140; i++) { const [x, z] = at(tr, i / 140 * tr.len, -.68, ring); p.push(new T.Vector2(x, -z)); } g.add(slab(new T.Shape(p), .16 + H, mat[W.rim], .1)); }
@@ -185,7 +197,7 @@ export function makeKit(renderer) {
       // Drehröhre: Der ganze Röhrenkörper hängt in seiner Mitte und kann sich überschlagen
       const swing = st.spin[i], hub = swing ? new T.Group() : null, body = swing ? new T.Group() : q; if (swing) { hub.position.z = mid; body.position.z = -mid; hub.add(body); q.add(hub); }
       const add = (geo, m, x, y, z, to = body) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
-      const tint = own ? new T.MeshStandardMaterial({ color: COLORS[own], roughness: .35 }) : one ? mat.steel : swing ? mat.swing : st.flow[i] ? mat.flow : null, duo = st.twin[i] ? mat.gold : null;
+      const tint = own ? disc(own, .35) : one ? mat.steel : swing ? mat.swing : st.flow[i] ? mat.flow : null, duo = st.twin[i] ? mat.gold : null;
       add(new T.BoxGeometry(1.02, .09, len), mat.bed, 0, -.5, mid);
       for (const s of [-1, 1]) add(new T.BoxGeometry(duo ? .17 : tint ? .14 : .07, duo ? .34 : .26, len), duo || tint || mat[W.groove], s * .54, duo ? -.38 : -.42, mid);
       const gl = add(new T.CylinderGeometry(.5, .5, len, 28, 1, true), tubeMat, 0, 0, mid); gl.rotation.x = Math.PI / 2; gl.castShadow = gl.receiveShadow = false; gl.renderOrder = 3;
@@ -242,12 +254,22 @@ export function makeKit(renderer) {
       for (const [x, z] of jar.userData.at) { const d = put(new T.CircleGeometry(.31, 28), mat.dark, x, .375, z); d.rotation.x = -Math.PI / 2; put(new T.TorusGeometry(.32, .03, 8, 28), mat.brass, x, .38, z).rotation.x = Math.PI / 2; }
       const glow = new T.Mesh(new T.CircleGeometry(JAR + .45, 40), new T.MeshBasicMaterial({ color: '#12cfff', transparent: true, opacity: 0, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = .015; jar.add(glow); jar.userData.glow = glow; jar.userData.tip = 0;
     }
+    // Abstellgleis: Holzplatte mit Schienen, vier Mulden, Prellbock und Signallampe
+    let rail = null; if (st.rail) {
+      const J = tr.jar, put = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; rail.add(o); return o; }; rail = new T.Group(); rail.position.set(J.x, 0, J.z); rail.rotation.y = Math.atan2(J.dx, J.dz); g.add(rail);
+      const b = slab(rr(1.92, 1.92, .22), .3, mat[W.rim], .2); rail.add(b); put(new T.BoxGeometry(1.7, .06, 1.7), mat.bed, 0, .39, 0);
+      for (const z of [-.72, -.24, .24, .72]) put(new T.BoxGeometry(1.7, .07, .16), mat.dark, 0, .4, z); for (const x of [-.75, -.13, .13, .75]) put(new T.BoxGeometry(.07, .16, 1.8), mat.steel, x, .47, 0);
+      put(new T.BoxGeometry(1.8, .5, .14), mat.sign, 0, .6, .92); for (const x of [-.55, 0, .55]) put(new T.BoxGeometry(.26, .2, .16), mat.white, x, .66, .925);
+      put(new T.BoxGeometry(.8, .1, .5), mat[W.groove], 0, .44, -JAR - .02); put(new T.CylinderGeometry(.05, .07, 1, 10), mat.dark, .92, .8, -.88); const lamp = put(new T.SphereGeometry(.24, 20, 14), new T.MeshStandardMaterial({ roughness: .3, color: '#5a5f66' }), .92, 1.35, -.88);
+      const glow = new T.Mesh(new T.PlaneGeometry(2.7, 2.7), new T.MeshBasicMaterial({ color: '#ffd000', transparent: true, opacity: 0, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = .015; rail.add(glow);
+      rail.userData = { at: [[-.44, .42], [.44, .42], [-.44, -.44], [.44, -.44]], lamp, glow, k: 0 };
+    }
     // Verbindungsstangen der Zwillinge und Steine auf der Bahn
     const rods = []; st.twin.forEach((b, a) => { if (b - 1 > a) { const m = new T.Mesh(new T.CylinderGeometry(.18, .18, 1, 16), mat.gold), e = [0, 1].map(() => { const k = new T.Mesh(new T.SphereGeometry(.3, 18, 12), mat.gold); k.castShadow = true; g.add(k); return k; }); m.castShadow = true; g.add(m); rods.push({ a, b: b - 1, m, e }); } });
     const stones = st.cups.map((m, i) => { if (m !== STONE) return null; const q = new T.Mesh(new T.IcosahedronGeometry(.47, 0), mat.rock); q.rotation.set(i, i * 2, 1); q.castShadow = true; g.add(q); return q; });
     // Wachsende Bahn: Deckel mit Schloss auf gesperrten Schalen, die Farbe zeigt, was sie öffnet
     const lids = st.cups.map(m => { const c = barred(m); if (!c) return null; const q = new T.Group(), put = (geo, mt, y) => { const o = new T.Mesh(geo, mt); o.position.y = y; o.castShadow = true; q.add(o); return o; };
-      put(new T.CylinderGeometry(.5, .54, .2, 28), mat.steel, 0); put(new T.CylinderGeometry(.4, .4, .1, 28), new T.MeshStandardMaterial({ color: COLORS[c], roughness: .45 }), .1); const lock = new T.Group(); lock.position.y = .17; q.add(lock); q.userData.lock = lock;
+      put(new T.CylinderGeometry(.5, .54, .2, 28), mat.steel, 0); put(new T.CylinderGeometry(.4, .4, .1, 28), disc(c, .45), .1); const lock = new T.Group(); lock.position.y = .17; q.add(lock); q.userData.lock = lock;
       const k = new T.Mesh(new T.BoxGeometry(.3, .04, .22), c === 9 ? mat.white : mat.dark), b = new T.Mesh(new T.TorusGeometry(.1, .032, 8, 16, Math.PI), k.material); k.position.z = .06; b.rotation.x = -Math.PI / 2; b.position.z = -.05; lock.add(k, b); g.add(q); return q; });
     const ringG = new T.TorusGeometry(.33, .06, 10, 28), rings = Array.from({ length: st.cups.length }, () => { const q = new T.Mesh(ringG, mat.brass); q.rotation.x = Math.PI / 2; q.position.y = .2 + H; q.castShadow = true; g.add(q); return q; });
     // Pfeile in der Rinne zeigen die Rollrichtung
@@ -260,11 +282,11 @@ export function makeKit(renderer) {
       for (const v of [-1, 1]) { const d = new T.Mesh(new T.CylinderGeometry(.62, .68, .3, 32), mat.brass), e = new T.Mesh(new T.CylinderGeometry(.53, .53, .08, 32), mat.go), c = new T.Mesh(ag, new T.MeshBasicMaterial({ color: '#fff' })); d.position.set(0, .15, v * 2.05); e.position.set(0, .33, v * 2.05); d.castShadow = true; c.rotation.x = -Math.PI / 2; c.position.set(0, .385, v * 2.05); g.add(d, e, c); arrows.push(c); }
       const halo = new T.Mesh(new T.TorusGeometry(rad + .68, .085, 10, 72), new T.MeshBasicMaterial({ color: '#2be071' })); halo.rotation.x = Math.PI / 2; halo.position.y = H - .02; g.add(halo); sw = { arrows, halo, cx, k: 0 };
     }
-    const dimG = new T.CircleGeometry(.33, 28), dimR = new T.TorusGeometry(.34, .025, 6, 28), dim = (x, z, c) => { const d = new T.Mesh(dimG, c ? new T.MeshStandardMaterial({ color: COLORS[c], roughness: .8 }) : mat.dark); d.rotation.x = -Math.PI / 2; d.position.set(x, .236 + H, z); d.receiveShadow = true; const o = new T.Mesh(dimR, mat.brass); o.rotation.x = Math.PI / 2; o.position.copy(d.position); g.add(d, o);
+    const dimG = new T.CircleGeometry(.33, 28), dimR = new T.TorusGeometry(.34, .025, 6, 28), dim = (x, z, c) => { const d = new T.Mesh(dimG, c ? disc(c, .8) : mat.dark); d.rotation.x = -Math.PI / 2; d.position.set(x, .236 + H, z); d.receiveShadow = true; const o = new T.Mesh(dimR, mat.brass); o.rotation.x = Math.PI / 2; o.position.copy(d.position); g.add(d, o);
       if (c && symbols) { const p = new T.Group(), s = new T.Sprite(sym[c]); s.scale.setScalar(.5); p.position.copy(d.position); p.add(s); g.add(p); } };
     // Leuchtender Ring zeigt die Farbe, die als nächste fertig werden muss
     const next = new T.Mesh(new T.TorusGeometry(.4, .07, 10, 32), new T.MeshBasicMaterial({ color: '#fff3a0' })); next.rotation.x = Math.PI / 2; next.position.y = .27 + H; next.visible = false; g.add(next);
-    Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, next, sw, jar }); return g;
+    Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, next, sw, jar, rail }); return g;
   }
   return { env, mat, marble, look, table, CY, MY };
 }

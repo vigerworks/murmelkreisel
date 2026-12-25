@@ -87,6 +87,7 @@ export function cup(g, i) { const C = g.cups.length / g.tr.rings; return [g.ph +
    g wachsende Bahn: Farbliste, jede schaltet eine gesperrte Schale frei (gesperrte zählen bei c mit; beim Doppelring abwechselnd je Ring),
    l Durchlaufröhre (1 = Neues kommt hinten hinein, gekippt wird vorn; für Neues zählt die Farbe am hinteren Ende),
    j Plätze im Sammelglas (nicht beim Doppelring): Murmeln ohne passende Röhre rollen hinein, Zug n + 1 kippt so viele zurück auf die Bahn, wie dort Platz haben,
+   p Plätze auf dem Abstellgleis (nicht beim Doppelring, nicht mit Sammelglas): Zug n + 2 schaltet das Signal, dann fährt der nächste Kippzug dorthin; steht etwas darauf, holt er es zurück,
    y Heimat der Farben beim Doppelring: Farbliste, gerade Stellen gehören zum ersten Ring, ungerade zum zweiten; nur dort wird eine Farbe fertig */
 export const STONE = -1;          // Stein in einer Schale; verschwindet mit einer fertigen Röhre
 export const barred = m => m <= -64 ? -m >> 6 : 0; // gesperrte Schale: Farbe, die sie öffnet
@@ -105,10 +106,10 @@ function bars(cups, lv, rings) {
 }
 export function make(lv, ph = 0) {
   let n = 0; const N = lv.t.length, z = () => Array(N).fill(0);
-  const tr = track(lv.s, N), g = { tr, cross: false, tausch: 0, via: z(), go: Array(tr.rings > 1 ? 2 * lv.c : lv.c).fill(0), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d || tr.rings > 1, dir: 1, veil: (lv.v || z()).slice(), up: z(), oneway: lv.r || z(), twin: lv.z || z(), order: lv.a || [], home: lv.y || [], flap: (lv.f || z()).slice(), spin: lv.u || z(), flow: lv.l || z(), glass: lv.j || 0, jar: [], jout: 0, jwait: 0, jin: [], log: [], due: z(), turn: 0, tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), lock: Array(N).fill(false), pend: z(), wait: z(), cups: bars(tr.rings > 1 ? [...stones({ c: lv.c, b: Math.ceil((lv.b || 0) / 2) }), ...stones({ c: lv.c, b: (lv.b || 0) >> 1 })] : stones(lv), lv, tr.rings), ph, done: 0, moves: 0 };
+  const tr = track(lv.s, N), g = { tr, cross: false, tausch: 0, via: z(), go: Array(tr.rings > 1 ? 2 * lv.c : lv.c).fill(0), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d || tr.rings > 1, dir: 1, veil: (lv.v || z()).slice(), up: z(), oneway: lv.r || z(), twin: lv.z || z(), order: lv.a || [], home: lv.y || [], flap: (lv.f || z()).slice(), spin: lv.u || z(), flow: lv.l || z(), glass: lv.j || 0, jar: [], jout: 0, jwait: 0, jin: [], log: [], rail: lv.p || 0, park: [], pin: [], pout: 0, sig: 0, abs: z(), due: z(), turn: 0, tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), lock: Array(N).fill(false), pend: z(), wait: z(), cups: bars(tr.rings > 1 ? [...stones({ c: lv.c, b: Math.ceil((lv.b || 0) / 2) }), ...stones({ c: lv.c, b: (lv.b || 0) >> 1 })] : stones(lv), lv, tr.rings), ph, done: 0, moves: 0 };
   for (let t = 0; t < N; t++) reveal(g, t); return g;
 }
-export const copy = g => ({ ...g, tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), veil: g.veil.slice(), up: g.up.slice(), flap: g.flap.slice(), due: g.due.slice(), via: g.via.slice(), go: g.go.slice(), jar: g.jar.slice(), jin: g.jin.slice(), log: g.log.slice(), cups: g.cups.slice() });
+export const copy = g => ({ ...g, tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), veil: g.veil.slice(), up: g.up.slice(), flap: g.flap.slice(), due: g.due.slice(), via: g.via.slice(), go: g.go.slice(), jar: g.jar.slice(), jin: g.jin.slice(), park: g.park.slice(), pin: g.pin.slice(), abs: g.abs.slice(), log: g.log.slice(), cups: g.cups.slice() });
 const there = (g, t) => !g.lock[t] && !g.veil[t] && g.up[t] <= 0; // Röhre ist sichtbar und in Betrieb
 const whole = a => a.length === NEED && a.every(m => col(m) === col(a[0]));
 export const atHome = (g, t, c) => !g.home.length || g.home.indexOf(c) % 2 === (g.tr.tubes[t].ring ? 1 : 0);
@@ -132,13 +133,15 @@ export const blocked = (g, t) => g.tr.rings < 2 ? full(g) : room(g, +g.cross) < 
 const tips = (g, t) => there(g, t) && g.flap[t] !== 2 && !waits(g, t) && !g.pend[t] && !g.due[t] && run(g.tubes[t]) > 0;
 const pair = (g, t) => g.twin[t] ? [t, g.twin[t] - 1] : [t]; // Zwillinge kippen gemeinsam
 export const canJar = g => g.jar.length > 0 && !g.jout && !g.jin.length && g.cups.some(m => !m); // Glas kippen: so viele Murmeln, wie Schalen frei sind, die ältesten zuerst
-export const canTap = (g, t) => t > g.tr.n ? canJar(g) : t === g.tr.n ? g.lever : there(g, t) && !blocked(g, t) && !pair(g, t).some(i => g.pend[i]) && pair(g, t).some(i => tips(g, i));
+// Abstellgleis: leer lässt sich das Signal jederzeit schalten, besetzt braucht die Rückfahrt eine freie Schale
+export const canRail = g => g.rail > 0 && !g.pout && !g.pin.length && !g.abs.some(Boolean) && (!g.park.length || g.cups.some(m => !m));
+export const canTap = (g, t) => t > g.tr.n + 1 ? canRail(g) : t > g.tr.n ? canJar(g) : t === g.tr.n ? g.lever : there(g, t) && !blocked(g, t) && !pair(g, t).some(i => g.pend[i]) && pair(g, t).some(i => tips(g, i));
 // t = Röhre, oder tr.n für den Richtungshebel bzw. die Weiche des Doppelrings.
 // Weiche: Sie zeigt auf einen Ring (cross: false = erster, true = zweiter). Alles Gekippte fährt dorthin und sucht dort seine Röhre.
 // Jede Murmel merkt sich ihr Ziel beim Kippen (via, go). Es kippt nur, was der Zielring aufnehmen kann, deshalb bleibt nie eine auf dem falschen Ring. Der Zeitpunkt des Tippens spielt so keine Rolle
 export function tap(g, t) {
   if (!canTap(g, t)) return false;
-  if (t > g.tr.n) { g.moves++; g.turn++; g.jout = Math.min(g.jar.length, g.cups.filter(m => !m).length); g.jwait = TIP * .6; } else if (t === g.tr.n) { if (g.tr.rings > 1) g.cross = !g.cross; else g.dir = -g.dir; } else { g.moves++; g.turn++; for (const i of pair(g, t)) if (tips(g, i)) { g.via[i] = g.tr.rings > 1 ? +(own(g, i) !== +g.cross) : 0; g.pend[i] = run(g.tubes[i]); g.wait[i] = TIP; g.due[i] = g.spin[i]; } } return true;
+  if (t > g.tr.n + 1) { if (g.park.length) { g.moves++; g.turn++; g.pout = Math.min(g.park.length, g.cups.filter(m => !m).length); g.jwait = TIP * .6; } else g.sig = 1 - g.sig; } else if (t > g.tr.n) { g.moves++; g.turn++; g.jout = Math.min(g.jar.length, g.cups.filter(m => !m).length); g.jwait = TIP * .6; } else if (t === g.tr.n) { if (g.tr.rings > 1) g.cross = !g.cross; else g.dir = -g.dir; } else { g.moves++; g.turn++; for (const i of pair(g, t)) if (tips(g, i)) { g.via[i] = g.tr.rings > 1 ? +(own(g, i) !== +g.cross) : 0; g.pend[i] = run(g.tubes[i]); if (g.sig) { g.abs[i] = 1; g.sig = 0; } g.wait[i] = TIP; g.due[i] = g.spin[i]; } } return true;
 }
 // Vollständige Röhren verschließen, bei fester Reihenfolge nur die Farbe, die dran ist; das kann weitere wartende auslösen
 function finish(g, ev) {
@@ -168,7 +171,7 @@ function rover(g) {
 }
 // Bahn um ds (höchstens DS) weiterdrehen; meldet Ereignisse an die Grafik
 // Röhre muss den Rest behalten: kein Platz mehr. Beim Doppelring wartet sie, solange unterwegs noch etwas Platz macht
-const zu = (g, t) => g.tr.rings < 2 ? full(g) : !g.tausch && room(g, dest(g, t)) < 1 && still(g);
+const zu = (g, t) => g.tr.rings < 2 ? full(g) && !(g.abs[t] && g.pin.length) : !g.tausch && room(g, dest(g, t)) < 1 && still(g);
 export function step(g, ds, ev) {
   const { len, mouth, n } = g.tr, C = g.cups.length;
   const two = g.tr.rings > 1, H = two ? C / 2 : C;
@@ -183,11 +186,11 @@ export function step(g, ds, ev) {
       const m = g.cups[i], a = g.tubes[t];
       if (m < 0) continue;
       if (m) {
-        if (g.go[i] || !fits(g, t, col(m))) continue;
+        if (g.go[i] || g.rail && g.pin.includes(id(m)) || !fits(g, t, col(m))) continue;
         if (g.flow[t]) a.unshift(m); else a.push(m); g.cups[i] = 0; if (g.glass || two) { g.log = g.log.filter(x => x !== id(m)); g.jin = g.jin.filter(x => x !== id(m)); } ev?.('in', t, m);
         if (whole(a)) finish(g, ev);
       } else if (g.pend[t] && g.wait[t] <= 0 && (!two || g.tausch || room(g, dest(g, t)) > 0)) {
-        g.cups[i] = a.pop(); g.pend[t]--; g.go[i] = two ? g.via[t] : 0; g.tausch = 0; if (g.glass || two) g.log.push(id(g.cups[i])); ev?.('out', t, g.cups[i]);
+        g.cups[i] = a.pop(); g.pend[t]--; g.go[i] = two ? g.via[t] : 0; g.tausch = 0; if (g.abs[t]) g.pin.push(id(g.cups[i])); if (g.glass || two) g.log.push(id(g.cups[i])); ev?.('out', t, g.cups[i]);
         for (let k = 0; k < n; k++) { if (g.pend[k] && zu(g, k)) g.pend[k] = 0; if (!g.pend[k]) reveal(g, k, ev); } // Bahn voll: der Rest bleibt in der Röhre
       }
     }
@@ -200,6 +203,14 @@ export function step(g, ds, ev) {
     }
     if (g.jwait > 0) g.jwait -= ds;
   }
+  if (g.rail) { // Abstellgleis: hinein fährt nur, was das Signal dorthin geschickt hat
+    for (let i = 0; i < C; i++) {
+      const s = (g.ph + i * len / C) % len, d = ((g.tr.jar.s - s) * g.dir + 2 * len) % len, m = g.cups[i]; if (d >= ds) continue;
+      if (m > 0 && g.pin.includes(id(m))) { g.pin = g.pin.filter(x => x !== id(m)); g.park.push(m); g.cups[i] = 0; ev?.('pin', 0, m); }
+      else if (!m && g.pout && g.jwait <= 0) { g.cups[i] = g.park.splice(--g.pout, 1)[0]; ev?.('pout', 0, g.cups[i]); }
+    }
+    if (g.jwait > 0) g.jwait -= ds; for (let t = 0; t < n; t++) if (g.abs[t] && !g.pend[t]) g.abs[t] = 0;
+  }
   for (let t = 0; t < n; t++) { if (g.wait[t] > 0) g.wait[t] -= ds; if (g.up[t] > 0) g.up[t] -= ds; }
   g.ph = (g.ph + g.dir * ds + len) % len;
   if (two) { // Eigener Ring voll, Zielring frei: Die Murmel, die am längsten kreist, macht die Durchfahrt frei. Reicht der Platz dann nicht, tauscht die gekippte am Kontaktpunkt
@@ -211,7 +222,7 @@ export function step(g, ds, ev) {
   }
   // Bahn inzwischen voll: Was noch in Röhre oder Glas wartet, bleibt dort
   for (let k = 0; k < n; k++) if (g.pend[k] && zu(g, k)) { g.pend[k] = 0; reveal(g, k, ev); }
-  if (g.jout && full(g)) g.jout = 0;
+  if (full(g)) g.jout = g.pout = 0;
   // Klappen wechseln und Drehröhren drehen, wenn alle Murmeln des Zuges angekommen sind
   if (g.turn && calm(g)) { if (g.turn & 1 && g.flap.some(Boolean)) { g.flap = g.flap.map(f => f && 3 - f); ev?.('flap', 0, 0); }
     g.turn = 0; for (let t = 0; t < n; t++) if (g.due[t]) { g.due[t] = 0; if (!g.lock[t] && g.tubes[t].length > 1) { g.tubes[t].reverse(); g.up[t] = RISE; ev?.('turn', t, 0); reveal(g, t, ev); } } // Drehröhren drehen sich um
@@ -220,13 +231,14 @@ export function step(g, ds, ev) {
 // Kommt eine Murmel aus Schale i an Röhre t vorbei?
 const meets = (g, i, t) => g.tr.rings < 2 || (i < g.cups.length / 2) === !g.tr.tubes[t].ring;
 const wants = g => g.glass > g.jar.length && !g.jin.length && !g.jout && g.cups.some(m => m > 0); // Es kreist noch etwas, das ins Glas passt
-const still = g => !g.jout && !g.jin.length && !g.up.some(u => u > 0) && !g.cups.some((m, i) => m > 0 && (g.go[i] || g.tubes.some((_, t) => meets(g, i, t) && fits(g, t, col(m)))));
+const still = g => !g.jout && !g.pout && !g.pin.length && !g.jin.length && !g.up.some(u => u > 0) && !g.cups.some((m, i) => m > 0 && (g.go[i] || g.tubes.some((_, t) => meets(g, i, t) && fits(g, t, col(m)))));
 const calm = g => !g.pend.some(Boolean) && still(g);
 export const settled = g => !g.turn && !wants(g) && !g.go.some(Boolean) && calm(g) && rover(g) < 0;
-export const won = g => !g.jar.length && !g.cups.some(m => m > 0) && g.tubes.every(a => !a.length);
+export const won = g => !g.jar.length && !g.park.length && !g.cups.some(m => m > 0) && g.tubes.every(a => !a.length);
 // Das Glas hilft nur weiter, wenn etwas daraus passt oder der Zug eine Klappe öffnet
 const jarHelps = g => canJar(g) && (g.flap.includes(2) || g.jar.some(m => g.tubes.some((_, t) => fits(g, t, col(m)))));
-const stuck = g => !won(g) && settled(g) && !jarHelps(g) && !g.tubes.some((_, t) => canTap(g, t));
+const railHelps = g => g.park.length > 0 && canRail(g) && (g.flap.includes(2) || g.park.some(m => g.tubes.some((_, t) => fits(g, t, col(m)))));
+const stuck = g => !won(g) && settled(g) && !jarHelps(g) && !railHelps(g) && !g.tubes.some((_, t) => canTap(g, t));
 // Beim Doppelring hilft vielleicht noch die Weiche
 const turned = g => { const h = copy(g); h.cross = !h.cross; return h; };
 export const lost = g => stuck(g) && (g.tr.rings < 2 || stuck(turned(g)));

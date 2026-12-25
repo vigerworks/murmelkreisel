@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
-import { T, makeKit, BALL, WORLDS, NAMES, COLORS } from './scene.js';
-import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, JAR, step, settled, won, lost, full, blocked, room, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
+import { T, makeKit, BALL, WORLDS, NAMES, COLORS, PLAIN } from './scene.js';
+import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, JAR, step, settled, won, lost, full, blocked, room, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import * as snd from './sound.js';
@@ -82,6 +82,7 @@ function target(o) {
   if (o.jar) { // im Sammelglas; beim Kippen neigt es sich zur Bahn
     const J = g.tr.jar, q = board.userData.jar, [x, z] = q.userData.at[o.jar - 1], w = q.rotation.y, c = Math.cos(w), s = Math.sin(w); return goal.set(J.x + x * c + z * s, .78 + z * q.userData.tip * .5, J.z - x * s + z * c);
   }
+  if (o.park) { const J = g.tr.jar, q = board.userData.rail, [x, z] = q.userData.at[o.park - 1], c = Math.cos(q.rotation.y), s = Math.sin(q.rotation.y); return goal.set(J.x + x * c + z * s, .9, J.z - x * s + z * c); }
   if (o.path > 0) { // über die Schienen nach hinten zur Durchlaufröhre
     const m = g.tr.tubes[o.t], u = board.userData.tubes[o.t].userData, k = 1 - o.path, r = .1 + k * (u.len + .1), a = u.ang; return goal.set(m.x + m.dx * (Math.cos(a) * r - Math.sin(a) * 1.02), kit.MY + Math.sin(a) * r + Math.cos(a) * 1.02, m.z + m.dz * (Math.cos(a) * r - Math.sin(a) * 1.02));
   }
@@ -112,6 +113,7 @@ function pose(dt) {
   dt *= speed() / PACE;
   const sw = board.userData.sw; if (sw) { sw.k += ((g.cross ? 1 : 0) - sw.k) * (1 - Math.exp(-dt * 12)); sw.arrows.forEach(a => a.rotation.z = Math.PI * (1 - sw.k)); sw.halo.position.x = sw.cx * (1 - 2 * sw.k); }
   board.userData.rings.forEach((r, i) => { const [s, ring] = cup(g, i), [x, z, y] = at(g.tr, s, 0, ring); r.position.set(x, .65 + y, z); const q = board.userData.stones[i]; if (q) q.position.set(x, kit.CY + y, z); const l = board.userData.lids[i]; if (l) { l.position.set(x, kit.CY - .12 + y, z); l.userData.lock.rotation.y = -board.rotation.y; } });
+  const ra = board.userData.rail; if (ra) { const u = ra.userData, on = !!g.sig; u.k = Math.max(0, u.k - dt * 2.5); u.lamp.material.color.set(on ? '#ffd000' : g.park.length ? '#2ee06a' : '#5a5f66'); u.lamp.material.emissive.set(on ? '#c89600' : g.park.length ? '#0f9a3c' : '#000000'); u.glow.material.opacity = Math.max(u.k * .6, on ? (calm ? .5 : .42 + .18 * Math.sin(time * 6)) : 0); if (u.k <= 0) u.glow.material.color.set('#ffd000'); }
   const jr = board.userData.jar; if (jr) { jr.userData.tip += ((g.jout ? .35 : 0) - jr.userData.tip) * (1 - Math.exp(-dt * 12)); jr.rotation.x = 0; jr.children.forEach(c => { if (c !== jr.userData.glow) { c.userData.y0 ??= c.position.y; c.position.y = c.userData.y0 + c.position.z * jr.userData.tip * .5; } }); if (jr.userData.k > 0) { jr.userData.k = Math.max(0, jr.userData.k - dt * 2.5); jr.userData.glow.material.opacity = jr.userData.k * .6; } }
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
   const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(place0(g.order[g.done], g.done), board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
@@ -120,7 +122,7 @@ function pose(dt) {
     axis.subVectors(q, p); const l = axis.length(); r.m.position.addVectors(p, q).multiplyScalar(.5); r.m.scale.y = l; r.m.quaternion.setFromUnitVectors(Y, axis.multiplyScalar(1 / l));
   }
   for (const o of melting) { o.s -= dt * 2.2; o.m.scale.setScalar(Math.max(.01, o.s)); if (o.s <= 0) { o.m.parent?.remove(o.m); melting.delete(o); } }
-  for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); o.m.visible = o.cup >= 0 || !!o.jar || board.userData.tubes[o.t].userData.rise > 0; const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
+  for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); o.m.visible = o.cup >= 0 || !!o.jar || !!o.park || board.userData.tubes[o.t].userData.rise > 0; const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
 }
 function grow(dt) { for (const f of trophies) if (f.k < 1) { f.wait -= dt; if (f.wait > 0) continue; f.k = Math.min(1, f.k + dt / .35); f.m.scale.setScalar(Math.max(.01, .78 * (1 + 2.2 * (f.k - 1) ** 3 + 1.2 * (f.k - 1) ** 2))); } }
 const place0 = (c, k) => g.home.length ? g.home.indexOf(c) : k; // Mulde: beim Doppelring die der Farbe
@@ -132,8 +134,10 @@ function event(e, t, m) {
   if (e === 'in') { const o = balls.get(id(m)); o.cup = -1; o.t = t; o.d = 0; o.v = 4; if (g.flow[t]) { o.path = 1; inTube[t].unshift(o); } else inTube[t].push(o); shift(o); snd.clack(); const a = g.tubes[t], c = m & 15; if (a.length === 4 && a.every(x => (x & 15) === c) && !atHome(g, t, c)) toast(`${NAMES[c]} ist vollständig, gehört aber auf den ${ringAdj(g.home.indexOf(c) % 2)} Ring.`, 3200); }
   if (e === 'jin') { const o = balls.get(id(m)); o.cup = -1; o.jar = g.jar.length; shift(o); snd.clack(); }
   if (e === 'jout') { const o = balls.get(id(m)); o.jar = 0; o.cup = g.cups.indexOf(m); shift(o); for (const b of balls.values()) if (b.jar) { const k = g.jar.findIndex(x => balls.get(id(x)) === b) + 1; if (k !== b.jar) { b.jar = k; shift(b); } } snd.tick(); }
+  if (e === 'pin') { const o = balls.get(id(m)); o.cup = -1; o.park = g.park.length; shift(o); snd.clack(); }
+  if (e === 'pout') { const o = balls.get(id(m)); o.park = 0; o.cup = g.cups.indexOf(m); shift(o); snd.tick(); for (const b of balls.values()) if (b.park) { const k = g.park.findIndex(x => balls.get(id(x)) === b) + 1; if (k !== b.park) { b.park = k; shift(b); } } }
   if (e === 'show') { const b = balls.get(id(m)).m; b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); }
-  if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && !o.jar && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
+  if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && !o.jar && !o.park && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
   if (e === 'swap') { for (const o of balls.values()) if (o.cup === t || o.cup === m) { o.cup = o.cup === t ? m : t; shift(o); } snd.tick(); }
   if (e === 'stone') { const q = board.userData.stones[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.stones[t] = null; } snd.crack(); }
   if (e === 'open') { const q = board.userData.lids[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.lids[t] = null; } snd.lever(); toast('Ein weiterer Platz auf der Bahn ist frei.', 2000); }
@@ -156,6 +160,7 @@ function build(state) {
   const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = g.flow[t] && !g.lock[t] ? .52 + (g.tubes[t].length - 1 - j) * .9 : slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
   g.tubes.forEach((a, t) => a.forEach((m, j) => lay(m, t, j))); g.cups.forEach((m, i) => { if (m > 0) add(m).cup = i; });
   g.jar.forEach((m, k) => { add(m).jar = k + 1; });
+  g.park.forEach((m, k) => { add(m).park = k + 1; });
   g.won.forEach(({ c, t }, k) => { for (let j = 0; j < 4; j++) lay(c + 64 * (1000 + k * 4 + j), t, j); board.userData.tubes[t].userData.ck.visible = true; trophy(c, place0(c, k), 0); });
   for (const o of balls.values()) o.m.position.copy(target(o));
   camera(); orient(); pose(0); hud();
@@ -177,9 +182,14 @@ function pressJar() {
   if (!canJar(g)) { snd.nope(); glow('#ff3b2f'); return toast(!g.jar.length ? 'Das Sammelglas ist leer. Murmeln ohne passende Röhre rollen von selbst hinein.' : g.jin.length ? 'Warte kurz, es rollt noch etwas ins Glas.' : 'Die Bahn ist voll. Das Glas braucht mindestens einen freien Platz.', 2800); }
   push(); toast(''); tap(g, g.tr.n + 1); glow('#12cfff'); hud();
 }
-function push() { const c = copy(g); c.pend.fill(0); c.jout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }
+function pressRail() {
+  if (over || !g.rail || g.pout) return; snd.wake(); const u = board.userData.rail.userData, glow = c => { u.glow.material.color.set(c); u.k = 1; dirty = 3; };
+  if (!canRail(g)) { snd.nope(); glow('#ff3b2f'); return toast(g.pin.length || g.abs.some(Boolean) ? 'Warte kurz, es fährt noch etwas aufs Abstellgleis.' : 'Die Bahn ist voll. Für die Rückfahrt braucht es mindestens einen freien Platz.', 2800); }
+  if (g.park.length) { push(); toast(''); tap(g, g.tr.n + 2); glow('#12cfff'); } else { tap(g, g.tr.n + 2); snd.lever(); toast(g.sig ? 'Signal an: Was du als Nächstes kippst, fährt aufs Abstellgleis.' : 'Signal aus.', 2600); } hud(); dirty = 3;
+}
+function push() { const c = copy(g); c.pend.fill(0); c.abs.fill(0); c.jout = c.pout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
-  if (t === -2) return turn(); if (t === -3) return pressJar();
+  if (t === -2) return turn(); if (t === -3) return g.rail ? pressRail() : pressJar();
   if (over || t < 0) return; snd.wake();
   if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
   if (g.veil[t]) { snd.nope(); toast(`Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
@@ -193,9 +203,10 @@ function undo() { if (!hist.length) return; $('veil').hidden = true; const m = g
 const glows = [];
 function flash(t, color) { const w = board.userData.tubes[t].userData.glow; w.material.color.set(color); w.userData.k = 1; glows.push(w); dirty = 3; }
 
+const pipBg = c => c > PLAIN ? `repeating-linear-gradient(90deg,${COLORS[c]} 0 3px,#fff 3px 5px)` : COLORS[c];
 function hud() {
   $('lvl').textContent = save.lvl > LEVELS.length ? 'Probe ' + (save.lvl - LEVELS.length) : 'Level ' + save.lvl; const n = g.cups.filter(m => m > 0).length, b = g.cups.filter(m => m === STONE).length, C = g.cups.length;
-  const two = g.tr.rings > 1, H = C / g.tr.rings, part = r => { const a = g.cups.slice(r * H, (r + 1) * H), n = a.filter(m => m > 0).length, b = a.filter(m => m === STONE).length, z = a.map(barred).filter(Boolean); return a.map((_, i) => i >= H - z.length ? `<i class="z" style="background:${COLORS[z[i - H + z.length]]}"></i>` : `<i class="${i < n ? 'f' : i >= H - z.length - b ? 's' : ''}"></i>`).join(''); };
+  const two = g.tr.rings > 1, H = C / g.tr.rings, part = r => { const a = g.cups.slice(r * H, (r + 1) * H), n = a.filter(m => m > 0).length, b = a.filter(m => m === STONE).length, z = a.map(barred).filter(Boolean); return a.map((_, i) => i >= H - z.length ? `<i class="z" style="background:${pipBg(z[i - H + z.length])}"></i>` : `<i class="${i < n ? 'f' : i >= H - z.length - b ? 's' : ''}"></i>`).join(''); };
   $('pips').innerHTML = part(0) + (two ? '<b></b>' + part(1) : ''); $('track').classList.toggle('warn', two ? [0, 1].some(r => g.cups.slice(r * H, (r + 1) * H).every(Boolean)) : g.cups.filter(Boolean).length >= C - 1 && n > 0); $('pips').className = C > 6 ? 'many' : '';
   $('track').setAttribute('aria-label', `${n} von ${C} Schalen auf der Bahn belegt${b ? `, ${b} durch Steine blockiert` : ''}${g.cups.some(barred) ? `, ${g.cups.filter(barred).length} noch gesperrt` : ''}`); $('bUndo').disabled = !hist.length;
   board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('turnT').textContent = 'nach ' + ringName(+g.cross); $('bTurn').querySelector('svg').style.transform = `rotate(${(turned ? -90 : 180) + (g.cross ? 180 : 0)}deg)`; $('bTurn').setAttribute('aria-label', 'Weiche, zeigt nach ' + ringName(+g.cross));
@@ -240,7 +251,7 @@ function frame(t) {
 const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -.8), hit = new T.Vector3();
 function pick(e) {
   ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); if (!ray.ray.intersectPlane(plane, hit)) return -1;
-  board.worldToLocal(hit); if (g.tr.rings > 1 && Math.abs(hit.x) < .75 && Math.abs(hit.z) < 2.7) return -2; if (g.glass && Math.hypot(hit.x - g.tr.jar.x, hit.z - g.tr.jar.z) < JAR + .25) return -3; let b = -1, best = 1.15;
+  board.worldToLocal(hit); if (g.tr.rings > 1 && Math.abs(hit.x) < .75 && Math.abs(hit.z) < 2.7) return -2; if ((g.glass || g.rail) && Math.hypot(hit.x - g.tr.jar.x, hit.z - g.tr.jar.z) < JAR + .25) return -3; let b = -1, best = 1.15;
   g.tr.tubes.forEach((m, i) => { const x = hit.x - m.x, z = hit.z - m.z, l = tubeLen(g.cap[i]), a = Math.min(l, Math.max(.3, x * m.dx + z * m.dz)), q = Math.hypot(x - m.dx * a, z - m.dz * a); if (q < best) { best = q; b = i; } }); return b;
 }
 function unsel() { if (sel >= 0) board.userData.tubes[sel].userData.glow.material.opacity = 0; sel = -1; dirty = 3; }
@@ -250,7 +261,7 @@ addEventListener('keydown', e => {
   const n = g.tr.n, d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
   if (d) { const s = sel; unsel(); sel = s < 0 ? 0 : (s + d + n) % n; e.preventDefault(); }
   else if ((e.key === ' ' || e.key === 'Enter') && sel >= 0 && e.target.tagName !== 'BUTTON') { press(sel); e.preventDefault(); }
-  else if (e.key === 'z' || e.key === 'Backspace') undo(); else if (e.key === 'w') turn(); else if (e.key === 'g') pressJar();
+  else if (e.key === 'z' || e.key === 'Backspace') undo(); else if (e.key === 'w') turn(); else if (e.key === 'g') g.rail ? pressRail() : pressJar();
 });
 $('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = () => start(save.lvl);
 // Offen ist ein Level, wenn das vorige gelöst ist; in den Einstellungen lassen sich alle öffnen
@@ -276,4 +287,4 @@ $('bSet').onclick = () => { if (!over) settings(); };
 
 app.offline(() => { $('upd').hidden = false; }); $('upd').onclick = () => location.reload();
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
-if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };
+if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n + 1 ? pressRail() : t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };

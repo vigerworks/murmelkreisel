@@ -22,12 +22,14 @@
 - Wachsende Bahn: Gesperrte Schalen tragen ein Schloss in einer Farbe und öffnen sich, sobald diese Farbe fertig ist
 - Durchlaufröhren: Neue Murmeln kommen hinten hinein, gekippt wird vorn. Für Neues zählt die Farbe am hinteren Ende, beide Enden sind immer aufgedeckt
 - Sammelglas mit zwei oder drei Plätzen: Was in keine Röhre passt, rollt hinein. Antippen kippt so viele Murmeln zurück auf die Bahn, wie dort Platz haben, die ältesten zuerst
-- 350 Level in 35 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer
+- Gestreifte Murmeln: vier zusätzliche Sorten (Rot, Gelb, Blau, Grün gestreift). Einfarbig und gestreift gehören nicht zusammen
+- Abstellgleis mit vier Plätzen: Antippen schaltet das Signal ein, dann fährt der nächste Kippzug dorthin. Noch einmal antippen holt so viele Murmeln zurück, wie auf der Bahn Platz haben
+- 400 Level in 40 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
 
-Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück, `W` stellt beim Doppelring die Weiche, `G` kippt das Sammelglas.
+Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück, `W` stellt beim Doppelring die Weiche, `G` kippt das Sammelglas oder bedient das Abstellgleis.
 
 ## Starten
 
@@ -46,7 +48,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 350 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 400 Level mit geprüfter Lösung (erzeugt) |
 | `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `game.js` | Ablauf, Eingabe, Oberfläche |
