@@ -88,7 +88,7 @@ export function cup(g, i) { const C = g.cups.length / g.tr.rings; return [g.ph +
    l Durchlaufröhre (1 = Neues kommt hinten hinein, gekippt wird vorn; für Neues zählt die Farbe am hinteren Ende),
    j Plätze im Sammelglas (nicht beim Doppelring): Murmeln ohne passende Röhre rollen hinein, Zug n + 1 kippt so viele zurück auf die Bahn, wie dort Platz haben,
    p Plätze auf dem Abstellgleis (nicht beim Doppelring, nicht mit Sammelglas): Zug n + 2 schaltet das Signal, dann fährt der nächste Kippzug dorthin; steht etwas darauf, holt er es zurück,
-   e Doppeldecker: Inhalt der unteren Röhre (0 = keine); sie kommt hoch, wenn die obere am Ende eines Zuges leer oder fertig ist,
+   e Doppeldecker: Inhalt der unteren Röhre (0 = keine); sie kommt hoch, sobald die obere leer gekippt oder fertig ist,
    m Magnet: Farben, die ihn je einmal aufladen (0 = von Anfang an geladen). Zug n + 3 schaltet ihn scharf, dann holt der Tipp auf eine Röhre alle vier Murmeln ihrer vorderen Farbe,
    y Heimat der Farben beim Doppelring: Farbliste, gerade Stellen gehören zum ersten Ring, ungerade zum zweiten; nur dort wird eine Farbe fertig */
 export const STONE = -1;          // Stein in einer Schale; verschwindet mit einer fertigen Röhre
@@ -165,8 +165,8 @@ function folgen(g, c, ev) {
   g.veil.forEach((v, k) => { if (v === c) { g.veil[k] = 0; g.up[k] = RISE; ev?.('rise', k, 0); } });
   if (g.load.includes(c)) { g.mag++; ev?.('load', 0, 0); }
 }
-// Doppeldecker: obere Röhre leer oder fertig
-const ready = (g, t) => !!g.deck[t] && !g.veil[t] && g.up[t] <= 0 && (g.lock[t] || !g.tubes[t].length);
+// Doppeldecker: Leer gekippt fliegt die obere Röhre sofort weg, damit nichts in sie zurückrollt und das Brett sich nicht festfährt; eine fertige geht am Ende des Zuges
+const ready = (g, t) => !!g.deck[t] && !g.veil[t] && g.up[t] <= 0 && !g.pend[t] && (g.lock[t] || !g.tubes[t].length);
 // Vollständige Röhren verschließen, bei fester Reihenfolge nur die Farbe, die dran ist; das kann weitere wartende auslösen
 function finish(g, ev) {
   for (let t = 0; t < g.tr.n; t++) {
@@ -237,7 +237,7 @@ export function step(g, ds, ev) {
     if (!g.pend.some(Boolean)) g.tausch = 0; const t = g.tausch ? -1 : g.pend.findIndex((p, k) => p && g.via[k] && full(g, k) && room(g, dest(g, k)) > 0);
     if (t >= 0 && still(g)) { const o = own(g, t) * H; for (const x of g.log) { const i = g.cups.findIndex((m, j) => j >= o && j < o + H && m > 0 && id(m) === x); if (i >= 0) { g.go[i] = 1; g.tausch = 1; break; } } }
   }
-  if (!g.turn && g.deck.some(Boolean) && calm(g)) for (let t = 0; t < n; t++) if (ready(g, t)) { const voll = g.lock[t]; g.tubes[t] = g.deck[t].slice(); g.deck[t] = null; g.lock[t] = false; g.up[t] = RISE; reveal(g, t); ev?.('deck', t, voll); }
+  if (g.deck.some(Boolean)) for (let t = 0; t < n; t++) if (ready(g, t) && (!g.lock[t] || !g.turn && calm(g))) { const voll = g.lock[t]; g.tubes[t] = g.deck[t].slice(); g.deck[t] = null; g.lock[t] = false; g.up[t] = RISE; reveal(g, t); ev?.('deck', t, voll); }
   if (two && !g.turn && calm(g)) { // alles steht: eine nach der anderen hinüberschicken, was auf dem angezeigten Ring gebraucht wird
     const i = rover(g); if (i >= 0) g.go[i] = 1;
   }
@@ -263,4 +263,15 @@ const stuck = g => !won(g) && settled(g) && !(g.mag > 0 && g.tubes.some((a, t) =
 // Beim Doppelring hilft vielleicht noch die Weiche
 const turned = g => { const h = copy(g); h.cross = !h.cross; return h; };
 export const lost = g => stuck(g) && (g.tr.rings < 2 || stuck(turned(g)));
+// Sackgasse: Sind von hier aus nur noch wenige Stellungen erreichbar und keine davon ist gewonnen? Arbeitet in kleinen Schritten (yield), Ergebnis true oder false
+const bild = g => [g.dir, +g.cross, g.mag, g.arm, g.sig, g.flap.join(''), g.veil.join(), g.deck.map(a => a ? 1 : 0).join(''), g.tubes.map((a, t) => g.lock[t] ? 'x' : a.map(m => m & 63).join()).join('|'), g.cups.map((m, i) => m > 0 ? (g.tr.rings > 1 && i >= g.cups.length / 2 ? 100 : 0) + col(m) : 0).sort().join(), g.jar.map(col).join(), g.park.map(col).join()].join('/');
+export function* sackgasse(g0, max = 60) {
+  const seen = new Set([bild(g0)]), todo = [g0]; while (todo.length) {
+    const g = todo.pop(); for (let t = 0; t <= g.tr.n + 3; t++) if (canTap(g, t)) {
+      const h = copy(g); tap(h, t); for (let k = 0; !settled(h) && k < 6000; k++) { step(h, DS); if (k % 40 === 39) yield; } if (won(h)) return false;
+      const b = bild(h); if (!seen.has(b)) { if (seen.size >= max) return false; seen.add(b); todo.push(h); } yield;
+    }
+  }
+  return true;
+}
 export function rest(g) { let k = 0; while (!settled(g) && k++ < 6000) step(g, DS); return g; }

@@ -24,7 +24,7 @@
 - Sammelglas mit zwei oder drei Plätzen: Was in keine Röhre passt, rollt hinein. Antippen kippt so viele Murmeln zurück auf die Bahn, wie dort Platz haben, die ältesten zuerst
 - Gestreifte Murmeln: vier zusätzliche Sorten (Rot, Gelb, Blau, Grün gestreift). Einfarbig und gestreift gehören nicht zusammen
 - Abstellgleis mit vier Plätzen: Antippen schaltet das Signal ein, dann fährt der nächste Kippzug dorthin. Noch einmal antippen holt so viele Murmeln zurück, wie auf der Bahn Platz haben
-- Doppeldecker (goldene Leisten): Ist die obere Röhre am Ende eines Zuges leer oder fertig, fliegt sie weg und die untere kommt mit neuen Murmeln hoch
+- Doppeldecker (goldene Leisten): Ist die obere Röhre leer gekippt oder fertig, fliegt sie weg und die untere kommt mit neuen Murmeln hoch
 - Magnet: Lädt sich auf, sobald eine bestimmte Farbe fertig ist, oder ist von Anfang an geladen. Antippen, dann eine Röhre wählen: Alle vier Murmeln ihrer vordersten Farbe fliegen von überall her zu ihm und sind fertig
 - 450 Level in 45 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell

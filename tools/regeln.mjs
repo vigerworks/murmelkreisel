@@ -1,6 +1,6 @@
 // Regeltests an kleinen, von Hand gebauten Brettern
 import assert from 'node:assert/strict';
-import { make, tap, canTap, rest, settled, won, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
+import { make, tap, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
 const go = (lv, taps, ph = 0) => { const g = make({ s: 'oval', c: 5, ...lv }, ph); for (const t of taps) { assert.ok(tap(g, t), 'Zug ' + t); rest(g); } return g; }, colors = a => a.map(col).join('');
 for (let ph = 0; ph < 20; ph += 1.7) {
   let g = go({ t: [[1, 2], [], [], [3, 2], [], [1]] }, [0], ph); assert.equal(colors(g.tubes[3]), '322', 'passende vor leerer Röhre');
@@ -41,8 +41,9 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   // Doppeldecker: Die untere Röhre kommt hoch, wenn die obere am Ende des Zuges leer ist, oder wenn sie fertig ist
   g = make({ s: 'oval', c: 4, t: [[1], [1, 1], [3], [4], [5], []], e: [[2, 3], 0, 0, 0, 0, 0] }, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[0]), '23'); assert.equal(g.deck[0], null); assert.equal(colors(g.tubes[1]), '111');
   g = make({ s: 'oval', c: 4, t: [[1], [1, 1, 1], [3], [4], [5], []], e: [0, [2, 3], 0, 0, 0, 0] }, ph); tap(g, 0); rest(g); assert.equal(g.done, 1); assert.equal(g.lock[1], false); assert.equal(colors(g.tubes[1]), '23'); assert.equal(won(g), false);
-  // Findet die Murmel nichts anderes, rollt sie zurück und die obere Röhre bleibt
-  g = make({ s: 'oval', c: 4, t: [[1], [2], [3], [4], [5], [6]], e: [[2, 3], 0, 0, 0, 0, 0] }, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[0]), '1'); assert.ok(g.deck[0]);
+  // Findet die Murmel nichts anderes, kreist sie weiter, die untere Röhre kommt trotzdem hoch
+  g = make({ s: 'oval', c: 4, t: [[1], [2], [3], [4], [5], [6]], e: [[2, 3], 0, 0, 0, 0, 0] }, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[0]), '23'); assert.equal(g.deck[0], null); assert.equal(g.cups.filter(Boolean).length, 1);
+  { const pr = g => { const i = sackgasse(g); let r; do r = i.next(); while (!r.done); return r.value; }; assert.equal(pr(rest(make({ s: 'oval', c: 3, t: [[1, 1, 1], [2, 2], [3, 3, 3], [2, 2, 4], [4, 4, 1], [3, 4]] }, ph))), false); assert.equal(pr(rest(make({ s: 'oval', c: 3, t: [[1, 1], [1, 1], [2, 2], [2, 2], [3, 3], [3, 3]], r: [1, 1, 1, 1, 1, 1] }, ph))), true); }
   // Magnet: lädt sich mit seiner Farbe auf und holt vier Murmeln von überall, auch aus Eis, unter einer Klappe und aus der unteren Röhre
   g = make({ s: 'oval', c: 4, m: [1], v: [0, 0, 0, 5, 0, 0], e: [[2, 3], 0, 0, 0, 0, 0], t: [[1, 4], [1, 1, 1], [3, 2, 6 + ICE], [2, 5], [7, 2 + ICE], []] }, ph); assert.equal(canTap(g, 9), false); tap(g, 0); rest(g); tap(g, 0); rest(g); assert.equal(g.mag, 1); assert.equal(colors(g.tubes[0]), '23');
   assert.ok(tap(g, 9)); assert.equal(g.arm, 1); assert.ok(tap(g, 4)); rest(g); assert.equal(g.done, 2); assert.equal(g.mag, 0); assert.equal(g.arm, 0); assert.ok(!g.tubes.flat().some(m => col(m) === 2)); assert.equal(colors(g.tubes[3]), '5'); assert.equal(canTap(g, 9), false);

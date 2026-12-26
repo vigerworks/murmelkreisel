@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES, COLORS, PLAIN } from './scene.js';
-import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, JAR, step, settled, won, lost, full, blocked, room, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
+import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import * as snd from './sound.js';
@@ -244,7 +244,7 @@ let tt; function toast(s, ms = 2500) { clearTimeout(tt); const e = $('toast'); i
 function card(html, on) { $('card').innerHTML = html; $('veil').hidden = false; toast(''); $('card').onclick = e => { const b = e.target.closest('[data-a]'); if (b) on(b.dataset.a); }; $('card').focus(); }
 const close = () => { $('veil').hidden = true; };
 
-let endT = 0;
+let endT = 0, such = {};
 function finish() {
   if (won(g)) {
     over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec && n <= LEVELS.length) save.best[n] = g.moves; if (n <= LEVELS.length) save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length, probe = n > LEVELS.length;
@@ -265,6 +265,12 @@ function advance(dt) {
   for (let i = glows.length - 1; i >= 0; i--) { const w = glows[i]; w.userData.k -= dt * 2.5; w.material.opacity = Math.max(0, w.userData.k) * .6; if (w.userData.k <= 0) glows.splice(i, 1); }
   board.userData.tubes.forEach((p, t) => { const w = p.userData.glow; if (t === sel || glows.includes(w)) return; const on = waits(g, t); if (on) w.material.color.set('#ffb300'); w.material.opacity = on ? .55 : 0; });
   if (sel >= 0 && !glows.length) { const w = board.userData.tubes[sel].userData.glow; w.material.color.set('#12cfff'); w.material.opacity = .4; }
+  // Festgefahren? Im Hintergrund prüfen, höchstens 3 ms je Bild, und dann nur einen Hinweis geben
+  if (g.moves !== such.m || g !== such.g) such = { g, m: g.moves, p: null, fertig: false };
+  if (!over && !such.fertig && settled(g) && !won(g) && !lost(g)) {
+    such.p ??= sackgasse(copy(g)); const bis = performance.now() + 3; let r = {}; while (!r.done && performance.now() < bis) r = such.p.next();
+    if (r.done) { such.fertig = true; if (r.value) { snd.nope(); toast('Hier geht es nicht mehr weiter. Nimm ein paar Züge zurück oder fang neu an.', 6000); } }
+  }
   if (!over && (won(g) || lost(g))) { endT += dt; if (endT > 1.6) { endT = 0; finish(); } } else endT = 0;
 }
 const active = () => $('veil').hidden;
