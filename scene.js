@@ -48,7 +48,12 @@ export const WORLDS = [
   { name: 'Bonbonladen', bg: '#f7a8c4', plate: 'ash', groove: 'teal', rim: 'pink', env: .82, sun: '#fff4f0', power: 2.4, sky: '#fff0f6', bits: ['#ffffff', .4, .3] },
   { name: 'Güterbahnhof', bg: '#8d9aa6', plate: 'oak', groove: 'slate', rim: 'walnut', env: .76, sun: '#fff2dc', power: 2.5, sky: '#e8eef4', bits: ['#ffffff', .5, .35] },
   { name: 'Bergdorf', bg: '#7fb3a2', plate: 'cherry', groove: 'ash', rim: 'moss', env: .78, sun: '#fff8e2', power: 2.5, sky: '#e6fff4', bits: ['#ffffff', .34, -.6] },
-  { name: 'Feuerwerk', bg: '#1b1740', plate: 'slate', groove: 'pink', rim: 'ebony', env: .7, sun: '#ffe9f2', power: 2.2, sky: '#a894ff', bits: ['#ffd76a', .34, .7] }
+  { name: 'Feuerwerk', bg: '#1b1740', plate: 'slate', groove: 'pink', rim: 'ebony', env: .7, sun: '#ffe9f2', power: 2.2, sky: '#a894ff', bits: ['#ffd76a', .34, .7] },
+  { name: 'Baumhaus', bg: '#8fc47a', plate: 'oak', groove: 'cherry', rim: 'moss', env: .8, sun: '#fff8d6', power: 2.5, sky: '#effbdc', bits: ['#f7ffd0', .34, -.35] },
+  { name: 'Leuchtkäfer', bg: '#17382f', plate: 'walnut', groove: 'moss', rim: 'oak', env: .72, sun: '#f2ffd0', power: 2.3, sky: '#a8e0b0', bits: ['#d8ff5a', .4, .22] },
+  { name: 'Raumstation', bg: '#26304d', plate: 'ash', groove: 'slate', rim: 'blue', env: .82, sun: '#ffffff', power: 2.4, sky: '#c8d6ff', bits: ['#ffffff', .16, .05] },
+  { name: 'Geisterschloss', bg: '#51407a', plate: 'slate', groove: 'plum', rim: 'ebony', env: .74, sun: '#efe4ff', power: 2.3, sky: '#c9b2ff', bits: ['#e6dcff', .55, .3] },
+  { name: 'Goldmine', bg: '#b9793a', plate: 'walnut', groove: 'stone', rim: 'terra', env: .78, sun: '#ffeabf', power: 2.6, sky: '#ffdca8', bits: ['#ffd44a', .3, .2] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -180,7 +185,7 @@ export function makeKit(renderer) {
   function table(st, W, symbols) {
     const tr = st.tr, g = new T.Group(); let hu = 0, hv = 0; const grow = (x, z, r) => { hu = Math.max(hu, Math.abs(x) + r); hv = Math.max(hv, Math.abs(z) + r); };
     for (let i = 0; i < 80; i++) { const [x, z] = at(tr, i / 80 * tr.len); grow(x, z, .75); if (tr.rings > 1) grow(-x, z, .75); }
-    tr.tubes.forEach((m, t) => { const l = tubeLen(st.cap[t]) + .25; grow(m.x + m.dx * l, m.z + m.dz * l, .45); }); if (st.glass || st.rail) grow(tr.jar.x, tr.jar.z, JAR + .12);
+    tr.tubes.forEach((m, t) => { const l = tubeLen(st.cap[t]) + .25; grow(m.x + m.dx * l, m.z + m.dz * l, .45); }); if (st.glass || st.rail || st.load.length) grow(tr.jar.x, tr.jar.z, JAR + .12);
     const q = tr.shape === 'kreis' ? 1.3 : .9;
     const plate = slab(rr(hu * 2, hv * 2, q), .5, mat[W.plate], .3); plate.position.y = -.57; g.add(plate);
     const rim = slab(rr(hu * 2 + .24, hv * 2 + .24, q + .12), .3, mat[W.rim], .6); rim.position.y = -.72; g.add(rim);
@@ -241,7 +246,14 @@ export function makeKit(renderer) {
       // Verschluss fertiger Röhren
       const ck = new T.Group(); add(new T.CylinderGeometry(.58, .58, .34, 32), mat[W.rim], 0, 0, .04, ck).rotation.x = Math.PI / 2; for (let j = 0; j < 3; j++) add(new T.TorusGeometry(.51, .05, 8, 36), mat.brass, 0, 0, slot(j, cap) - .45, ck); ck.visible = false; q.add(ck);
       const glow = new T.Mesh(new T.PlaneGeometry(1.7, len + .8), new T.MeshBasicMaterial({ color: '#12cfff', transparent: true, opacity: 0, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.set(0, .015, mid + .1); p.add(glow);
-      const idle = st.flow[i] ? .06 : -Math.min(.15, .42 / len); g.add(p); p.userData = { q, hub, mid, flow: !!st.flow[i], spin: 0, ck, gate, glow, bars, hatch, slats, bulb, door: st.flap[i] === 2 ? 0 : 1, rise: veil ? 0 : 1, len, idle, ang: idle, seal: 0 }; return p;
+      const idle = st.flow[i] ? .06 : -Math.min(.15, .42 / len); g.add(p); // Doppeldecker: breiter goldener Unterbau mit Stufen und Zeichen am Ende, solange die untere Röhre noch da ist
+      let deckG = null; if (st.deck[i]) {
+        deckG = new T.Group(); p.add(deckG); const L = len + .55, bx = (w, h, l, m, y, z) => { const o = new T.Mesh(new T.BoxGeometry(w, h, l), m); o.position.set(0, y, z); o.castShadow = o.receiveShadow = true; deckG.add(o); return o; };
+        bx(1.3, .2, L, mat.gold, -H + .22, L / 2 - .05); for (const s of [-1, 1]) bx(.12, .34, len - .2, mat.gold, .02, len / 2 + .1).position.x = s * .6;
+        const b = new T.Group(); b.position.set(0, .62, len + .5); deckG.add(b); const d = new T.Mesh(new T.CylinderGeometry(.44, .48, .16, 32), mat.gold); d.castShadow = true; b.add(d);
+        for (const [z, w] of [[-.13, .5], [.13, .5]]) { const s = new T.Mesh(new T.BoxGeometry(w, .04, .15), mat.dark); s.position.set(0, .09, z); b.add(s); }
+      }
+      p.userData = { q, deckG, hub, mid, flow: !!st.flow[i], spin: 0, ck, gate, glow, bars, hatch, slats, bulb, door: st.flap[i] === 2 ? 0 : 1, rise: veil ? 0 : 1, len, idle, ang: idle, seal: 0 }; return p;
     });
     // Sammelglas: Holzfuß mit je einer Mulde je Platz, gläserner Rand, Messingring, kurze Rinne zur Bahn
     let jar = null; if (st.glass) {
@@ -263,6 +275,15 @@ export function makeKit(renderer) {
       put(new T.BoxGeometry(.8, .1, .5), mat[W.groove], 0, .44, -JAR - .02); put(new T.CylinderGeometry(.05, .07, 1, 10), mat.dark, .92, .8, -.88); const lamp = put(new T.SphereGeometry(.24, 20, 14), new T.MeshStandardMaterial({ roughness: .3, color: '#5a5f66' }), .92, 1.35, -.88);
       const glow = new T.Mesh(new T.PlaneGeometry(2.7, 2.7), new T.MeshBasicMaterial({ color: '#ffd000', transparent: true, opacity: 0, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = .015; rail.add(glow);
       rail.userData = { at: [[-.44, .42], [.44, .42], [-.44, -.44], [.44, -.44]], lamp, glow, k: 0 };
+    }
+    // Magnet: Hufeisen auf einem Sockel; der Kern zeigt die Farbe, die ihn auflädt
+    let magnet = null; if (st.load.length) {
+      const J = tr.jar, put = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; magnet.add(o); return o; }; magnet = new T.Group(); magnet.position.set(J.x, 0, J.z); magnet.rotation.y = Math.atan2(J.dx, J.dz); g.add(magnet);
+      put(new T.CylinderGeometry(JAR, JAR + .06, .3, 48), mat[W.rim], 0, .15, 0); put(new T.TorusGeometry(JAR - .02, .06, 8, 56), mat.steel, 0, .32, 0).rotation.x = Math.PI / 2;
+      const red = new T.MeshStandardMaterial({ color: '#e0182c', roughness: .3 }), arch = put(new T.TorusGeometry(.52, .2, 16, 40, Math.PI), red, 0, .62, .12); arch.rotation.x = Math.PI / 2;
+      for (const x of [-.52, .52]) { const l = put(new T.CylinderGeometry(.2, .2, .42, 20), red, x, .62, -.09); l.rotation.x = Math.PI / 2; const e = put(new T.CylinderGeometry(.21, .21, .3, 20), mat.steel, x, .62, -.45); e.rotation.x = Math.PI / 2; }
+      const cores = st.load.map(c => { const o = put(new T.CylinderGeometry(.27, .27, .14, 28), c ? disc(c, .4) : mat.white, 0, .5, .02); o.rotation.y = -magnet.rotation.y; return o; });
+      const glow = new T.Mesh(new T.CircleGeometry(JAR + .55, 40), new T.MeshBasicMaterial({ color: '#39e0ff', transparent: true, opacity: 0, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = .015; magnet.add(glow); magnet.userData = { red, cores, glow, k: 0, hot: 0 };
     }
     // Verbindungsstangen der Zwillinge und Steine auf der Bahn
     const rods = []; st.twin.forEach((b, a) => { if (b - 1 > a) { const m = new T.Mesh(new T.CylinderGeometry(.18, .18, 1, 16), mat.gold), e = [0, 1].map(() => { const k = new T.Mesh(new T.SphereGeometry(.3, 18, 12), mat.gold); k.castShadow = true; g.add(k); return k; }); m.castShadow = true; g.add(m); rods.push({ a, b: b - 1, m, e }); } });
@@ -286,7 +307,7 @@ export function makeKit(renderer) {
       if (c && symbols) { const p = new T.Group(), s = new T.Sprite(sym[c]); s.scale.setScalar(.5); p.position.copy(d.position); p.add(s); g.add(p); } };
     // Leuchtender Ring zeigt die Farbe, die als nächste fertig werden muss
     const next = new T.Mesh(new T.TorusGeometry(.4, .07, 10, 32), new T.MeshBasicMaterial({ color: '#fff3a0' })); next.rotation.x = Math.PI / 2; next.position.y = .27 + H; next.visible = false; g.add(next);
-    Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, next, sw, jar, rail }); return g;
+    Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, next, sw, jar, rail, magnet }); return g;
   }
   return { env, mat, marble, look, table, CY, MY };
 }

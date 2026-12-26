@@ -37,7 +37,7 @@ Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, n
 const hemi = new T.HemisphereLight('#ffffff', '#c98d62', .7); scene.add(sun, hemi);
 const floor = new T.Mesh(new T.PlaneGeometry(90, 90), new T.ShadowMaterial({ opacity: .28 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.8; floor.receiveShadow = true; scene.add(floor);
 
-let fine = 2, g = null, board = null, balls = new Map(), trophies = [], inTube = [], melting = new Set(), hist = [], over = false, sel = -1, dirty = 3, time = 0, turned = false;
+let fine = 2, g = null, board = null, balls = new Map(), trophies = [], flying = [], ghosts = [], inTube = [], melting = new Set(), hist = [], over = false, sel = -1, dirty = 3, time = 0, turned = false;
 
 /* ---------- Welt: Farben, Licht und schwebende Flocken ---------- */
 let bits = null;
@@ -99,6 +99,7 @@ function roll(dt) {
     p.visible = u.rise > 0; p.position.y = -DEEP * (1 - u.rise); if (u.hatch) { u.hatch.visible = u.rise < .4; u.hatch.scale.x = Math.max(.01, 1 - u.rise * 2.5); } u.bars.visible = !pend;
     if (u.bulb) { const on = g.flap[t] === 1; u.door += ((on ? 1 : 0) - u.door) * (1 - Math.exp(-dt * 11)); u.slats.forEach(o => o.position.z = o.userData.z[0] + (o.userData.z[1] - o.userData.z[0]) * u.door); u.bulb.material.color.set(on ? '#2ee06a' : '#ff2a2a'); u.bulb.material.emissive.set(on ? '#0f9a3c' : '#b00000'); }
     if (u.spin > 0) { u.spin = Math.max(0, u.spin - dt / .55); u.hub.rotation.x = -u.spin * Math.PI; u.hub.position.y = lift(u); if (u.spin > 0) return; }
+    if (u.deckG) u.deckG.visible = !!g.deck[t];
     const held = pend && !u.flow ? list.length - pend : 0; u.gate.visible = held > 0; if (held) u.gate.position.z = slot(held - 1, cap) - .45;
     if (u.flow) { u.gate.visible = !pend; u.gate.position.z = .04; } // Durchlaufröhre: Riegel an der Mündung, alles rückt nach vorn
     const hit = o => { if (Math.abs(o.v) > 5) snd.knock(); o.v *= -.18; };
@@ -117,6 +118,16 @@ function pose(dt) {
   const jr = board.userData.jar; if (jr) { jr.userData.tip += ((g.jout ? .35 : 0) - jr.userData.tip) * (1 - Math.exp(-dt * 12)); jr.rotation.x = 0; jr.children.forEach(c => { if (c !== jr.userData.glow) { c.userData.y0 ??= c.position.y; c.position.y = c.userData.y0 + c.position.z * jr.userData.tip * .5; } }); if (jr.userData.k > 0) { jr.userData.k = Math.max(0, jr.userData.k - dt * 2.5); jr.userData.glow.material.opacity = jr.userData.k * .6; } }
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
   const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(place0(g.order[g.done], g.done), board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
+  const mg = board.userData.magnet; if (mg) { // geladen pulsiert er, scharf leuchtet er kräftig, leer wird er grau
+    const u = mg.userData, on = g.mag > 0 || flying.length, puls = calm ? .5 : .5 + .5 * Math.sin(time * (g.arm ? 9 : 4)); u.hot += ((on ? 1 : 0) - u.hot) * (1 - Math.exp(-dt * 6)); u.k = Math.max(0, u.k - dt * 2.5);
+    const rest = g.load.some(c => c && !g.won.some(w => w.c === c)); u.red.color.set(on || rest ? '#e0182c' : '#7c7f86'); u.red.emissive.set('#ff2a10'); u.red.emissiveIntensity = u.hot * (g.arm ? .55 + .35 * puls : .18 + .22 * puls);
+    if (u.k <= 0) u.glow.material.color.set('#39e0ff'); u.glow.material.opacity = Math.max(u.k * .6, u.hot * (g.arm ? .45 + .35 * puls : .12 + .2 * puls)); const nx = g.load.findIndex(c => c && !g.won.some(w => w.c === c)); u.cores.forEach((c, i) => c.visible = !on && i === nx);
+  }
+  for (let i = flying.length - 1; i >= 0; i--) { // Murmeln im Flug: im Bogen zum Magneten oder mit der oberen Röhre davon
+    const f = flying[i]; f.k += dt / f.s; if (f.k < 0) continue; const k = Math.min(1, f.k), e = k * k * (3 - 2 * k), m = f.m; place(m, f.a.x + (f.b.x - f.a.x) * e, f.a.y + (f.b.y - f.a.y) * e + Math.sin(k * Math.PI) * f.h, f.a.z + (f.b.z - f.a.z) * e); m.scale.setScalar(k > .8 ? Math.max(.01, (1 - k) * 5) : 1 + .25 * Math.sin(k * Math.PI));
+    if (k >= 1) { m.parent?.remove(m); flying.splice(i, 1); snd.tick(); }
+  }
+  for (let i = ghosts.length - 1; i >= 0; i--) { const f = ghosts[i]; f.k += dt / .6; const k = Math.min(1, f.k); f.o.position.y = f.y + k * k * 5; f.o.scale.setScalar(Math.max(.01, 1 - k * k)); if (k >= 1) { f.o.parent?.remove(f.o); ghosts.splice(i, 1); } }
   for (const r of board.userData.rods) { // Stange folgt den beiden Röhrenenden
     const [p, q] = [r.a, r.b].map((t, k) => { const u = board.userData.tubes[t].userData, m = g.tr.tubes[t], l = u.len + .2; return r.e[k].position.set(m.x + m.dx * Math.cos(u.ang) * l, kit.MY + .3 + Math.sin(u.ang) * l, m.z + m.dz * Math.cos(u.ang) * l); });
     axis.subVectors(q, p); const l = axis.length(); r.m.position.addVectors(p, q).multiplyScalar(.5); r.m.scale.y = l; r.m.quaternion.setFromUnitVectors(Y, axis.multiplyScalar(1 / l));
@@ -141,6 +152,17 @@ function event(e, t, m) {
   if (e === 'swap') { for (const o of balls.values()) if (o.cup === t || o.cup === m) { o.cup = o.cup === t ? m : t; shift(o); } snd.tick(); }
   if (e === 'stone') { const q = board.userData.stones[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.stones[t] = null; } snd.crack(); }
   if (e === 'open') { const q = board.userData.lids[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.lids[t] = null; } snd.lever(); toast('Ein weiterer Platz auf der Bahn ist frei.', 2000); }
+  if (e === 'deck') { // obere Röhre fliegt weg, die untere fährt hoch (m: die obere war fertig)
+    const p = board.userData.tubes[t], u = p.userData; u.ck.visible = !!m; u.seal = 0; p.traverse(o => { o.sd = o.userData; o.userData = {}; }); const o = p.clone(); p.traverse(x => { x.userData = x.sd; delete x.sd; }); board.add(o); ghosts.push({ o, k: 0, y: o.position.y });
+    for (const b of inTube[t]) { balls.delete(b.key); const a = b.m.position.clone(); flying.push({ m: b.m, a, b: a.clone().setY(a.y + 5), h: 0, k: 0, s: .55 }); } inTube[t] = []; u.ck.visible = false; u.rise = 0; if (u.deckG) u.deckG.visible = false;
+    g.won = g.won.map(w => w.t === t ? { ...w, t: -1 } : w); g.tubes[t].forEach((x, j) => { lay(x, t, j); }); for (const b of inTube[t]) b.m.position.copy(target(b)); orient(); snd.lever();
+  }
+  if (e === 'pull') { // t: Farbe, m: die vier Murmeln
+    const J = g.tr.jar; m.forEach((x, i) => { const o = balls.get(id(x)), b = o ? o.m : kit.marble(x & 15, save.sym); if (o) { balls.delete(o.key); const l = inTube[o.t]?.indexOf(o); if (o.cup < 0 && l >= 0) inTube[o.t].splice(l, 1); } else { const k = lower.findIndex(a => a?.includes(x)), q = g.tr.tubes[Math.max(0, k)]; board.add(b); b.position.set(q.x + q.dx * 2, .2, q.z + q.dz * 2); }
+      b.visible = true; b.userData.hidden = false; kit.look(b, save.sym); if (b.userData.ice) { melting.add({ m: b.userData.ice, s: 1 }); b.userData.ice = null; } flying.push({ m: b, a: b.position.clone(), b: new T.Vector3(J.x, 1, J.z), h: 3, k: -i * .16, s: .7 }); });
+    g.won = [...g.won, { c: t, t: -1 }]; trophy(t, g.done - 1, 1.2); snd.lever(); setTimeout(() => snd.pop(g.done), 900);
+  }
+  if (e === 'load') { board.userData.magnet.userData.k = 1; snd.crack(); toast('Der Magnet ist geladen. Tippe ihn an und wähle dann eine Farbe.', 3600); }
   if (e === 'rise') snd.lever();
   if (e === 'flap') snd.knock();
   if (e === 'turn') { const u = board.userData.tubes[t].userData; u.spin = 1; inTube[t].reverse(); for (const o of inTube[t]) { o.d = u.len - o.d; o.v = 0; } snd.lever(); }
@@ -151,17 +173,18 @@ function event(e, t, m) {
 }
 
 /* ---------- Ablauf ---------- */
+let lower = []; // untere Röhren der Doppeldecker, für die Herkunft fliegender Murmeln
+const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, key: id(m), cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); return o; };
+const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = g.flow[t] && !g.lock[t] ? .52 + (g.tubes[t].length - 1 - j) * .9 : slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
 function build(state) {
   if (board) { scene.remove(board); board.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
-  const lv = ALL[save.lvl - 1]; g = state; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; over = false;
-  const colors = lv.t.flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z, g.home[k] || g.order[k]); }
+  const lv = ALL[save.lvl - 1]; g = state; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; flying = []; ghosts = []; lower = g.deck.slice(); over = false;
+  const colors = [...lv.t, ...(lv.e || []).filter(Boolean)].flat().length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z, g.home[k] || g.order[k]); }
   inTube = g.tubes.map(() => []);
-  const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); return o; };
-  const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = g.flow[t] && !g.lock[t] ? .52 + (g.tubes[t].length - 1 - j) * .9 : slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
   g.tubes.forEach((a, t) => a.forEach((m, j) => lay(m, t, j))); g.cups.forEach((m, i) => { if (m > 0) add(m).cup = i; });
   g.jar.forEach((m, k) => { add(m).jar = k + 1; });
   g.park.forEach((m, k) => { add(m).park = k + 1; });
-  g.won.forEach(({ c, t }, k) => { for (let j = 0; j < 4; j++) lay(c + 64 * (1000 + k * 4 + j), t, j); board.userData.tubes[t].userData.ck.visible = true; trophy(c, place0(c, k), 0); });
+  g.won.forEach(({ c, t }, k) => { if (t >= 0) { for (let j = 0; j < 4; j++) lay(c + 64 * (1000 + k * 4 + j), t, j); board.userData.tubes[t].userData.ck.visible = true; } trophy(c, place0(c, k), 0); });
   for (const o of balls.values()) o.m.position.copy(target(o));
   camera(); orient(); pose(0); hud();
 }
@@ -187,12 +210,18 @@ function pressRail() {
   if (!canRail(g)) { snd.nope(); glow('#ff3b2f'); return toast(g.pin.length || g.abs.some(Boolean) ? 'Warte kurz, es fährt noch etwas aufs Abstellgleis.' : 'Die Bahn ist voll. Für die Rückfahrt braucht es mindestens einen freien Platz.', 2800); }
   if (g.park.length) { push(); toast(''); tap(g, g.tr.n + 2); glow('#12cfff'); } else { tap(g, g.tr.n + 2); snd.lever(); toast(g.sig ? 'Signal an: Was du als Nächstes kippst, fährt aufs Abstellgleis.' : 'Signal aus.', 2600); } hud(); dirty = 3;
 }
-function push() { const c = copy(g); c.pend.fill(0); c.abs.fill(0); c.jout = c.pout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }
+function pressMag() {
+  if (over) return; snd.wake(); const u = board.userData.magnet.userData, glow = c => { u.glow.material.color.set(c); u.k = 1; dirty = 3; };
+  if (!canTap(g, g.tr.n + 3)) { snd.nope(); glow('#ff3b2f'); const c = g.load.find(c => c && !g.won.some(w => w.c === c)); return toast(c ? `Der Magnet lädt sich auf, sobald ${NAMES[c]} fertig ist.` : 'Der Magnet ist verbraucht.', 2800); }
+  tap(g, g.tr.n + 3); snd.lever(); toast(g.arm ? 'Tippe eine Röhre an: Alle vier Murmeln ihrer vordersten Farbe fliegen zum Magneten.' : 'Magnet aus.', 4000); dirty = 3;
+}
+function push() { const c = copy(g); c.arm = 0; c.pend.fill(0); c.abs.fill(0); c.jout = c.pout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
-  if (t === -2) return turn(); if (t === -3) return g.rail ? pressRail() : pressJar();
+  if (t === -2) return turn(); if (t === -3) return g.load.length ? pressMag() : g.rail ? pressRail() : pressJar();
   if (over || t < 0) return; snd.wake();
   if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
   if (g.veil[t]) { snd.nope(); toast(`Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
+  if (g.arm) { if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); return toast(g.tubes[t].length ? 'Warte kurz, bis alle Murmeln liegen.' : 'Diese Röhre ist leer. Wähle eine mit Murmeln.', 2200); } push(); toast(''); tap(g, t, event); flash(t, '#39e0ff'); hud(); return; }
   const why = waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : g.due[t] ? 'Warte kurz, die Röhre dreht sich gleich um.' : '';
   if (why) { snd.nope(); flash(t, '#ff3b2f'); return toast(why, 2600); }
   if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(blocked(g, t) ? g.tr.rings < 2 ? 'Die Bahn ist voll.' : `Der ${ringNom(+g.cross)} Ring ist voll.${room(g, 1 - g.cross) > 0 ? ' Stell die Weiche um oder schaff dort Platz.' : ''}` : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
@@ -251,7 +280,7 @@ function frame(t) {
 const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -.8), hit = new T.Vector3();
 function pick(e) {
   ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); if (!ray.ray.intersectPlane(plane, hit)) return -1;
-  board.worldToLocal(hit); if (g.tr.rings > 1 && Math.abs(hit.x) < .75 && Math.abs(hit.z) < 2.7) return -2; if ((g.glass || g.rail) && Math.hypot(hit.x - g.tr.jar.x, hit.z - g.tr.jar.z) < JAR + .25) return -3; let b = -1, best = 1.15;
+  board.worldToLocal(hit); if (g.tr.rings > 1 && Math.abs(hit.x) < .75 && Math.abs(hit.z) < 2.7) return -2; if ((g.glass || g.rail || g.load.length) && Math.hypot(hit.x - g.tr.jar.x, hit.z - g.tr.jar.z) < JAR + .25) return -3; let b = -1, best = 1.15;
   g.tr.tubes.forEach((m, i) => { const x = hit.x - m.x, z = hit.z - m.z, l = tubeLen(g.cap[i]), a = Math.min(l, Math.max(.3, x * m.dx + z * m.dz)), q = Math.hypot(x - m.dx * a, z - m.dz * a); if (q < best) { best = q; b = i; } }); return b;
 }
 function unsel() { if (sel >= 0) board.userData.tubes[sel].userData.glow.material.opacity = 0; sel = -1; dirty = 3; }
@@ -261,7 +290,7 @@ addEventListener('keydown', e => {
   const n = g.tr.n, d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
   if (d) { const s = sel; unsel(); sel = s < 0 ? 0 : (s + d + n) % n; e.preventDefault(); }
   else if ((e.key === ' ' || e.key === 'Enter') && sel >= 0 && e.target.tagName !== 'BUTTON') { press(sel); e.preventDefault(); }
-  else if (e.key === 'z' || e.key === 'Backspace') undo(); else if (e.key === 'w') turn(); else if (e.key === 'g') g.rail ? pressRail() : pressJar();
+  else if (e.key === 'z' || e.key === 'Backspace') undo(); else if (e.key === 'w') turn(); else if (e.key === 'g') g.load.length ? pressMag() : g.rail ? pressRail() : pressJar();
 });
 $('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = () => start(save.lvl);
 // Offen ist ein Level, wenn das vorige gelöst ist; in den Einstellungen lassen sich alle öffnen
@@ -287,4 +316,4 @@ $('bSet').onclick = () => { if (!over) settings(); };
 
 app.offline(() => { $('upd').hidden = false; }); $('upd').onclick = () => location.reload();
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
-if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n + 1 ? pressRail() : t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };
+if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n + 2 ? pressMag() : t > g.tr.n + 1 ? pressRail() : t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };

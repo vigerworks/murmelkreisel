@@ -24,12 +24,14 @@
 - Sammelglas mit zwei oder drei Plätzen: Was in keine Röhre passt, rollt hinein. Antippen kippt so viele Murmeln zurück auf die Bahn, wie dort Platz haben, die ältesten zuerst
 - Gestreifte Murmeln: vier zusätzliche Sorten (Rot, Gelb, Blau, Grün gestreift). Einfarbig und gestreift gehören nicht zusammen
 - Abstellgleis mit vier Plätzen: Antippen schaltet das Signal ein, dann fährt der nächste Kippzug dorthin. Noch einmal antippen holt so viele Murmeln zurück, wie auf der Bahn Platz haben
-- 400 Level in 40 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk
+- Doppeldecker (goldene Leisten): Ist die obere Röhre am Ende eines Zuges leer oder fertig, fliegt sie weg und die untere kommt mit neuen Murmeln hoch
+- Magnet: Lädt sich auf, sobald eine bestimmte Farbe fertig ist, oder ist von Anfang an geladen. Antippen, dann eine Röhre wählen: Alle vier Murmeln ihrer vordersten Farbe fliegen von überall her zu ihm und sind fertig
+- 450 Level in 45 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
 
-Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück, `W` stellt beim Doppelring die Weiche, `G` kippt das Sammelglas oder bedient das Abstellgleis.
+Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück, `W` stellt beim Doppelring die Weiche, `G` kippt das Sammelglas oder bedient Abstellgleis und Magnet.
 
 ## Starten
 
@@ -48,7 +50,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 400 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 450 Level mit geprüfter Lösung (erzeugt) |
 | `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `game.js` | Ablauf, Eingabe, Oberfläche |
