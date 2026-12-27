@@ -1,6 +1,6 @@
 import { track, tubeLen, atHome, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
 // Bewertung einer Stellung: fertige Farben, Murmeln auf der Bahn, Farbwechsel in den Röhren, Murmeln fern der Heimat
-const wert = g => g.done * 5 - g.jar.length * .8 - g.park.length * .6 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
+const wert = g => g.done * 5 - (g.key ? 4 : 0) - g.jar.length * .8 - g.park.length * .6 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
 const key = g => g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => m & 63).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => m & 15).sort().join() + '/' + g.veil.join() + g.flap.join('') + (g.rail ? '/' + g.sig + g.park.map(m => m & 15).join() : '') + (g.load.length ? '/' + g.mag + g.arm : '') + (g.deck.some(Boolean) ? '/' + g.deck.map(a => a ? a.length : 0).join('') : '') + (g.glass ? '/' + g.jar.map(m => m & 15).sort().join() : '');
 // Gibt die Zugfolge zurück, null ohne Lösung; solve.all = true, wenn wirklich alles durchsucht wurde
 // noise > 0 mischt die Reihenfolge der Versuche und führt so zu anderen Lösungen
@@ -70,7 +70,7 @@ const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i;
 // p: s Form, n Röhren, f Farben, c Schalen, e leere Röhren, k3/k5 Zahl kurzer und langer Röhren, hid, ice, lock, d,
 // vf/ve gefüllte und leere verborgene Röhren (ve zählt zu e), one Einbahnröhren, twin Zwillingspaare, b Steine,
 // chain Länge einer Kette verborgener Röhren (in vf enthalten), flap Klappenröhren, order feste Reihenfolge, spin Drehröhren, grow gesperrte Schalen, flow Durchlaufröhren, jar Plätze im Sammelglas, rail Plätze auf dem Abstellgleis, muster Paare aus einfarbiger und gestreifter Sorte,
-// deck Doppeldecker (je vier Murmeln in der unteren Röhre), magnet Zahl der Magnetladungen (voll: die erste von Anfang an)
+// key Röhren im abgeschlossenen Bereich (öffnet die Schlüsselmurmel), deck Doppeldecker (je vier Murmeln in der unteren Röhre), magnet Zahl der Magnetladungen (voll: die erste von Anfang an)
 export function random(p) {
   let tight = 0;
   for (;;) {
@@ -84,6 +84,10 @@ export function random(p) {
     full4.splice(0, p.one || 0).forEach(i => r[i] = 1);
     const vs = [...full4.splice(0, p.vf || 0), ...order.filter(i => !o[i] && !use.includes(i)).slice(0, p.ve || 0)];
     for (const i of vs) { const at = vs.indexOf(i), prev = at && at < (p.chain || 0) ? t[vs[at - 1]] : null, c = keys.findIndex(x => !t[i].includes(x) && (!prev || prev.includes(x))); v[i] = c < 0 ? 0 : keys.splice(c, 1)[0]; } if (v.filter(Boolean).length < (p.vf || 0) + (p.ve || 0)) continue;
+    let halter = -1, stelle = 0; if (p.key) { // Bereich aus benachbarten Röhren auf einer Seite, Schlüssel tief in einer anderen Röhre
+      const half = p.n / 2, start = mix(k.map((_, i) => i)).find(a => a % half + p.key <= half && Array.from({ length: p.key }, (_, j) => a + j).every(i => full4.includes(i))); if (start === undefined) { if (++tight > 2000) throw Error('kein Platz für den Bereich'); continue; }
+      for (let j = 0; j < p.key; j++) { v[start + j] = 99; full4.splice(full4.indexOf(start + j), 1); } halter = full4.find(i => t[i].length > 2) ?? -1; if (halter < 0) { if (++tight > 2000) throw Error('kein Halter'); continue; } full4.splice(full4.indexOf(halter), 1); stelle = R(Math.max(1, t[halter].length - 2)); if (t[halter].slice(stelle).every(c => c === t[halter][stelle])) continue;
+    }
     let heim = null; if (p.heim) { // Heimatringe: Farbschloss auf dem Ring seiner Farbe, auf jedem Ring genug Röhren zum Fertigmachen
       const half = p.n / 2, seite = [[], []]; o.forEach((c, i) => { if (c) seite[+(i >= half)].push(c); }); const max = [Math.ceil(p.f / 2), p.f >> 1];
       for (const c of mix([...col])) if (!seite[0].includes(c) && !seite[1].includes(c)) seite[seite[0].length < max[0] ? 0 : 1].push(c);
@@ -92,17 +96,20 @@ export function random(p) {
       heim = []; for (let i = 0; i < p.f; i++) heim.push(seite[i % 2][i >> 1]);
     }
     if (p.twin) { // nur Nachbarn, deren Enden nah beieinander liegen
-      const T = track(p.s, p.n).tubes, end = i => [T[i].x + T[i].dx * tubeLen(k[i]), T[i].z + T[i].dz * tubeLen(k[i])], cand = []; for (const a of use) for (const b of use) if (a < b && !v[a] && !v[b] && !unten[a] && !unten[b] && Math.hypot(end(a)[0] - end(b)[0], end(a)[1] - end(b)[1]) < 3.3) cand.push([a, b]);
+      const T = track(p.s, p.n).tubes, end = i => [T[i].x + T[i].dx * tubeLen(k[i]), T[i].z + T[i].dz * tubeLen(k[i])], cand = []; for (const a of use) for (const b of use) if (a < b && a !== halter && b !== halter && !v[a] && !v[b] && !unten[a] && !unten[b] && Math.hypot(end(a)[0] - end(b)[0], end(a)[1] - end(b)[1]) < 3.3) cand.push([a, b]);
       let made = 0; for (const [a, b] of mix(cand)) if (made < p.twin && !z[a] && !z[b]) { z[a] = b + 1; z[b] = a + 1; made++; } if (made < p.twin) { if (++tight > 500) throw Error('keine Zwillinge möglich'); continue; }
     }
     const sp = k.map(() => 0), dreh = full4.filter(i => !z[i] && t[i].length > 2 && t[i][0] !== t[i].at(-1)).slice(0, p.spin || 0); dreh.forEach(i => { sp[i] = 1; full4.splice(full4.indexOf(i), 1); }); if (dreh.length < (p.spin || 0)) { if (++tight > 500) throw Error('kein Platz für Drehröhren'); continue; }
     const du = k.map(() => 0), lauf = full4.filter(i => k[i] === 4 && !z[i] && t[i].length > 2 && t[i][0] !== t[i].at(-1)).slice(0, p.flow || 0); lauf.forEach(i => { du[i] = 1; full4.splice(full4.indexOf(i), 1); }); if (lauf.length < (p.flow || 0)) { if (++tight > 500) throw Error('kein Platz für Durchlaufröhren'); continue; }
     const fl = k.map(() => 0); full4.filter(i => !z[i]).slice(0, p.flap || 0).forEach(i => fl[i] = 1 + R(2)); if (fl.filter(Boolean).length < (p.flap || 0)) { if (++tight > 500) throw Error('kein Platz für Klappen'); continue; }
     if (keys.length < (p.grow || 0)) { if (++tight > 500) throw Error('zu wenige Farben zum Freischalten'); continue; }
-    const pos = f => mix(t.flatMap((a, i) => a.map((_, j) => [i, j]).filter(([, j]) => f(j, a))));
+    const pos = f => mix(t.flatMap((a, i) => a.map((_, j) => [i, j]).filter(([i, j]) => f(j, a) && !(i === halter && j === stelle))));
     pos((j, a) => j < a.length - 1).slice(0, p.hid || 0).forEach(([i, j]) => t[i][j] |= HID); pos(() => true).filter(([i, j]) => !(t[i][j] & HID)).slice(0, p.ice || 0).forEach(([i, j]) => t[i][j] |= ICE);
     if (p.hid) for (const a of unten) if (a) for (let j = 0; j < 3; j++) if (Math.random() < .4) a[j] |= HID;
     if (p.magnet && keys.length < p.magnet) continue;
-    const lv = { s: p.s, t, c: p.c }; if (p.deck) lv.e = unten; if (p.magnet) lv.m = p.voll ? [0] : keys.splice(0, p.magnet); if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.rail) lv.p = p.rail; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
+    const lv = { s: p.s, t, c: p.c }; if (p.deck) lv.e = unten; if (p.key) lv.x = [halter, stelle]; if (p.magnet) lv.m = p.voll ? [0] : keys.splice(0, p.magnet); if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.rail) lv.p = p.rail; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
   }
 }
+
+// Schwierigkeit aus Sicht eines Menschen: Wie oft kommt der Löser mit nur 150 Stellungen durch? Level, die Volker geschafft hat, liegen bei .8 bis 1
+export const quote = (lv, n = 20) => { let k = 0; for (let i = 0; i < n; i++) if (solve(lv, 150, .5 + i % 6 * .5)) k++; return k / n; };

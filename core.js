@@ -90,6 +90,7 @@ export function cup(g, i) { const C = g.cups.length / g.tr.rings; return [g.ph +
    p Plätze auf dem Abstellgleis (nicht beim Doppelring, nicht mit Sammelglas): Zug n + 2 schaltet das Signal, dann fährt der nächste Kippzug dorthin; steht etwas darauf, holt er es zurück,
    e Doppeldecker: Inhalt der unteren Röhre (0 = keine); sie kommt hoch, sobald die obere leer gekippt oder fertig ist,
    m Magnet: Farben, die ihn je einmal aufladen (0 = von Anfang an geladen). Zug n + 3 schaltet ihn scharf, dann holt der Tipp auf eine Röhre alle vier Murmeln ihrer vorderen Farbe,
+   x Schlüsselmurmel [Röhre, Platz von unten]: Liegt sie frei, öffnen sich alle Röhren mit v = 99 (abgeschlossener Bereich),
    y Heimat der Farben beim Doppelring: Farbliste, gerade Stellen gehören zum ersten Ring, ungerade zum zweiten; nur dort wird eine Farbe fertig */
 export const STONE = -1;          // Stein in einer Schale; verschwindet mit einer fertigen Röhre
 export const barred = m => m <= -64 ? -m >> 6 : 0; // gesperrte Schale: Farbe, die sie öffnet
@@ -109,7 +110,13 @@ function bars(cups, lv, rings) {
 export function make(lv, ph = 0) {
   let n = 0; const N = lv.t.length, z = () => Array(N).fill(0);
   const tr = track(lv.s, N), g = { tr, cross: false, tausch: 0, via: z(), go: Array(tr.rings > 1 ? 2 * lv.c : lv.c).fill(0), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d || tr.rings > 1, dir: 1, veil: (lv.v || z()).slice(), up: z(), oneway: lv.r || z(), twin: lv.z || z(), order: lv.a || [], home: lv.y || [], flap: (lv.f || z()).slice(), spin: lv.u || z(), flow: lv.l || z(), glass: lv.j || 0, jar: [], jout: 0, jwait: 0, jin: [], log: [], rail: lv.p || 0, park: [], pin: [], pout: 0, sig: 0, abs: z(), due: z(), turn: 0, tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), deck: (lv.e || z()).map(a => a ? a.map(c => c + 64 * ++n) : null), load: lv.m || [], mag: (lv.m || []).filter(c => !c).length, arm: 0, lock: Array(N).fill(false), pend: z(), wait: z(), cups: bars(tr.rings > 1 ? [...stones({ c: lv.c, b: Math.ceil((lv.b || 0) / 2) }), ...stones({ c: lv.c, b: (lv.b || 0) >> 1 })] : stones(lv), lv, tr.rings), ph, done: 0, moves: 0 };
-  for (let t = 0; t < N; t++) reveal(g, t); return g;
+  g.key = lv.x ? id(g.tubes[lv.x[0]][lv.x[1]]) : 0; for (let t = 0; t < N; t++) reveal(g, t); return g;
+}
+// Schlüssel: Liegt seine Murmel vorn in einer sichtbaren Röhre oder hat sie ihre Röhre verlassen, geht der Bereich auf
+export const BEREICH = 99;
+function schluessel(g, ev) {
+  const t = g.tubes.findIndex(a => a.some(m => id(m) === g.key)); if (t >= 0 && !g.lock[t] && (g.veil[t] || g.pend[t] || id(g.tubes[t].at(-1)) !== g.key)) return;
+  g.key = 0; ev?.('key', t, 0); g.veil.forEach((v, k) => { if (v === BEREICH) { g.veil[k] = 0; g.up[k] = RISE * 1.8; ev?.('rise', k, 1); } });
 }
 export const copy = g => ({ ...g, deck: g.deck.slice(), tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), veil: g.veil.slice(), up: g.up.slice(), flap: g.flap.slice(), due: g.due.slice(), via: g.via.slice(), go: g.go.slice(), jar: g.jar.slice(), jin: g.jin.slice(), park: g.park.slice(), pin: g.pin.slice(), abs: g.abs.slice(), log: g.log.slice(), cups: g.cups.slice() });
 const there = (g, t) => !g.lock[t] && !g.veil[t] && g.up[t] <= 0; // Röhre ist sichtbar und in Betrieb
@@ -238,6 +245,7 @@ export function step(g, ds, ev) {
     if (t >= 0 && still(g)) { const o = own(g, t) * H; for (const x of g.log) { const i = g.cups.findIndex((m, j) => j >= o && j < o + H && m > 0 && id(m) === x); if (i >= 0) { g.go[i] = 1; g.tausch = 1; break; } } }
   }
   if (g.deck.some(Boolean)) for (let t = 0; t < n; t++) if (ready(g, t) && (!g.lock[t] || !g.turn && calm(g))) { const voll = g.lock[t]; g.tubes[t] = g.deck[t].slice(); g.deck[t] = null; g.lock[t] = false; g.up[t] = RISE; reveal(g, t); ev?.('deck', t, voll); }
+  if (g.key) schluessel(g, ev);
   if (two && !g.turn && calm(g)) { // alles steht: eine nach der anderen hinüberschicken, was auf dem angezeigten Ring gebraucht wird
     const i = rover(g); if (i >= 0) g.go[i] = 1;
   }

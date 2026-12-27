@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES, COLORS, PLAIN } from './scene.js';
-import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
+import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import * as snd from './sound.js';
@@ -95,8 +95,8 @@ const lift = u => Math.sin(u.spin * Math.PI) * (u.mid + .1); // so hoch muss die
 function roll(dt) {
   board.userData.tubes.forEach((p, t) => {
     const u = p.userData, list = inTube[t], pend = g.pend[t], cap = g.cap[t]; u.ang += ((pend ? UP : u.idle) - u.ang) * (1 - Math.exp(-dt * 12)); u.q.rotation.x = -u.ang;
-    if (u.rise < 1 && !g.veil[t]) u.rise = Math.min(1, u.rise + dt / .55); // Klappe auf, Röhre fährt hoch
-    p.visible = u.rise > 0; p.position.y = -DEEP * (1 - u.rise); if (u.hatch) { u.hatch.visible = u.rise < .4; u.hatch.scale.x = Math.max(.01, 1 - u.rise * 2.5); } u.bars.visible = !pend;
+    if (u.delay > 0) u.delay -= dt; else if (u.rise < 1 && !g.veil[t]) u.rise = Math.min(1, u.rise + dt / .55); // Klappe auf, Röhre fährt hoch
+    p.visible = u.rise > 0; p.position.y = -DEEP * (1 - u.rise); if (u.hatch?.userData.schild) u.hatch.userData.schild.rotation.y = -board.rotation.y - p.rotation.y; if (u.hatch) { u.hatch.visible = u.rise < .4; u.hatch.scale.x = Math.max(.01, 1 - u.rise * 2.5); } u.bars.visible = !pend;
     if (u.bulb) { const on = g.flap[t] === 1; u.door += ((on ? 1 : 0) - u.door) * (1 - Math.exp(-dt * 11)); u.slats.forEach(o => o.position.z = o.userData.z[0] + (o.userData.z[1] - o.userData.z[0]) * u.door); u.bulb.material.color.set(on ? '#2ee06a' : '#ff2a2a'); u.bulb.material.emissive.set(on ? '#0f9a3c' : '#b00000'); }
     if (u.spin > 0) { u.spin = Math.max(0, u.spin - dt / .55); u.hub.rotation.x = -u.spin * Math.PI; u.hub.position.y = lift(u); if (u.spin > 0) return; }
     if (u.deckG) u.deckG.visible = !!g.deck[t];
@@ -118,13 +118,14 @@ function pose(dt) {
   const jr = board.userData.jar; if (jr) { jr.userData.tip += ((g.jout ? .35 : 0) - jr.userData.tip) * (1 - Math.exp(-dt * 12)); jr.rotation.x = 0; jr.children.forEach(c => { if (c !== jr.userData.glow) { c.userData.y0 ??= c.position.y; c.position.y = c.userData.y0 + c.position.z * jr.userData.tip * .5; } }); if (jr.userData.k > 0) { jr.userData.k = Math.max(0, jr.userData.k - dt * 2.5); jr.userData.glow.material.opacity = jr.userData.k * .6; } }
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
   const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(place0(g.order[g.done], g.done), board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
+  if (g.key) for (const o of balls.values()) if (o.m.userData.key) { const k = o.m.userData.key; k.rotation.y = .6 - board.rotation.y; k.scale.setScalar(calm ? 1.3 : 1.3 + .1 * Math.sin(time * 3)); }
   const mg = board.userData.magnet; if (mg) { // geladen pulsiert er, scharf leuchtet er kräftig, leer wird er grau
     const u = mg.userData, on = g.mag > 0 || flying.length, puls = calm ? .5 : .5 + .5 * Math.sin(time * (g.arm ? 9 : 4)); u.hot += ((on ? 1 : 0) - u.hot) * (1 - Math.exp(-dt * 6)); u.k = Math.max(0, u.k - dt * 2.5);
     const rest = g.load.some(c => c && !g.won.some(w => w.c === c)); u.red.color.set(on || rest ? '#e0182c' : '#7c7f86'); u.red.emissive.set('#ff2a10'); u.red.emissiveIntensity = u.hot * (g.arm ? .55 + .35 * puls : .18 + .22 * puls);
     if (u.k <= 0) u.glow.material.color.set('#39e0ff'); u.glow.material.opacity = Math.max(u.k * .6, u.hot * (g.arm ? .45 + .35 * puls : .12 + .2 * puls)); const nx = g.load.findIndex(c => c && !g.won.some(w => w.c === c)); u.cores.forEach((c, i) => c.visible = !on && i === nx);
   }
   for (let i = flying.length - 1; i >= 0; i--) { // Murmeln im Flug: im Bogen zum Magneten oder mit der oberen Röhre davon
-    const f = flying[i]; f.k += dt / f.s; if (f.k < 0) continue; const k = Math.min(1, f.k), e = k * k * (3 - 2 * k), m = f.m; place(m, f.a.x + (f.b.x - f.a.x) * e, f.a.y + (f.b.y - f.a.y) * e + Math.sin(k * Math.PI) * f.h, f.a.z + (f.b.z - f.a.z) * e); m.scale.setScalar(k > .8 ? Math.max(.01, (1 - k) * 5) : 1 + .25 * Math.sin(k * Math.PI));
+    const f = flying[i]; f.k += dt / f.s; if (f.k < 0) continue; const k = Math.min(1, f.k), e = k * k * (3 - 2 * k), m = f.m; (m.userData.m ? place : (o, X, Y, Z) => { o.position.set(X, Y, Z); o.rotation.y = f.k * 7; })(m, f.a.x + (f.b.x - f.a.x) * e, f.a.y + (f.b.y - f.a.y) * e + Math.sin(k * Math.PI) * f.h, f.a.z + (f.b.z - f.a.z) * e); m.scale.setScalar(k > .8 ? Math.max(.01, (1 - k) * 5) : 1 + (f.gross || .25) * Math.sin(k * Math.PI));
     if (k >= 1) { m.parent?.remove(m); flying.splice(i, 1); snd.tick(); }
   }
   for (let i = ghosts.length - 1; i >= 0; i--) { const f = ghosts[i]; f.k += dt / .6; const k = Math.min(1, f.k); f.o.position.y = f.y + k * k * 5; f.o.scale.setScalar(Math.max(.01, 1 - k * k)); if (k >= 1) { f.o.parent?.remove(f.o); ghosts.splice(i, 1); } }
@@ -163,6 +164,11 @@ function event(e, t, m) {
     g.won = [...g.won, { c: t, t: -1 }]; trophy(t, g.done - 1, 1.2); snd.lever(); setTimeout(() => snd.pop(g.done), 900);
   }
   if (e === 'load') { board.userData.magnet.userData.k = 1; snd.crack(); toast('Der Magnet ist geladen. Tippe ihn an und wähle dann eine Farbe.', 3600); }
+  if (e === 'key') { // Schlüssel löst sich und fliegt zum abgeschlossenen Bereich
+    const o = [...balls.values()].find(o => o.m.userData.key) || flying.find(f => f.m.userData.key), k = o?.m.userData.key, z = g.veil.map((v, i) => v === BEREICH ? g.tr.tubes[i] : 0).filter(Boolean); snd.crack(); toast('Der Schlüssel öffnet den verdeckten Bereich!', 2600);
+    if (k && z.length) { const a = o.m.position.clone(); a.y += .5; o.m.remove(k); o.m.userData.key = null; board.add(k); const mi = f => z.reduce((s, m) => s + f(m), 0) / z.length; flying.push({ m: k, a, b: new T.Vector3(mi(m => m.x + m.dx * 2.1), .7, mi(m => m.z + m.dz * 2.1)), h: 2.6, k: 0, s: .62, gross: 1.5 }); }
+  }
+  if (e === 'rise' && m) board.userData.tubes[t].userData.delay = .5;
   if (e === 'rise') snd.lever();
   if (e === 'flap') snd.knock();
   if (e === 'turn') { const u = board.userData.tubes[t].userData; u.spin = 1; inTube[t].reverse(); for (const o of inTube[t]) { o.d = u.len - o.d; o.v = 0; } snd.lever(); }
@@ -174,7 +180,7 @@ function event(e, t, m) {
 
 /* ---------- Ablauf ---------- */
 let lower = []; // untere Röhren der Doppeldecker, für die Herkunft fliegender Murmeln
-const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, key: id(m), cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); return o; };
+const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, key: id(m), cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); if (g.key && id(m) === g.key) { b.userData.key = kit.key(); b.add(b.userData.key); } return o; };
 const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = g.flow[t] && !g.lock[t] ? .52 + (g.tubes[t].length - 1 - j) * .9 : slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
 function build(state) {
   if (board) { scene.remove(board); board.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
@@ -193,7 +199,7 @@ addEventListener('resize', () => { if (board) { orient(); hud(); dirty = 3; } })
 function start(n) {
   turns = 0; save.lvl = n; keep(); hist = []; sel = -1; const s = make(ALL[n - 1]); s.won = []; build(s);
   world(WORLDS[ALL[n - 1].w]);
-  $('veil').hidden = true; toast(ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
+  $('feuerwerk')?.remove(); $('veil').hidden = true; toast(ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
 }
 const ringAdj = k => (turned ? ['oberen', 'unteren'] : ['linken', 'rechten'])[k];
 const ringNom = k => ringAdj(k).slice(0, -1); // „der obere Ring“
@@ -220,7 +226,7 @@ function press(t) {
   if (t === -2) return turn(); if (t === -3) return g.load.length ? pressMag() : g.rail ? pressRail() : pressJar();
   if (over || t < 0) return; snd.wake();
   if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
-  if (g.veil[t]) { snd.nope(); toast(`Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
+  if (g.veil[t]) { snd.nope(); toast(g.veil[t] === BEREICH ? 'Dieser Bereich ist abgeschlossen. Lege die Murmel mit dem goldenen Schlüssel frei.' : `Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
   if (g.arm) { if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); return toast(g.tubes[t].length ? 'Warte kurz, bis alle Murmeln liegen.' : 'Diese Röhre ist leer. Wähle eine mit Murmeln.', 2200); } push(); toast(''); tap(g, t, event); flash(t, '#39e0ff'); hud(); return; }
   const why = waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : g.due[t] ? 'Warte kurz, die Röhre dreht sich gleich um.' : '';
   if (why) { snd.nope(); flash(t, '#ff3b2f'); return toast(why, 2600); }
@@ -245,10 +251,20 @@ function card(html, on) { $('card').innerHTML = html; $('veil').hidden = false; 
 const close = () => { $('veil').hidden = true; };
 
 let endT = 0, such = {};
+// Zum Abschluss des letzten Levels: Feuerwerk über dem ganzen Bild
+function feuerwerk() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const c = document.createElement('canvas'), x = c.getContext('2d'), P = [], t0 = performance.now(); c.id = 'feuerwerk'; c.width = innerWidth; c.height = innerHeight; document.body.append(c); let next = 0, alt = t0;
+  const bild = t => {
+    const dt = Math.min(.05, (t - alt) / 1000), s = (t - t0) / 1000; alt = t; x.clearRect(0, 0, c.width, c.height);
+    if (s > next && s < 11) { next = s + .25 + Math.random() * .4; const X = c.width * (.12 + Math.random() * .76), Y = c.height * (.1 + Math.random() * .5), f = COLORS[1 + Math.random() * PLAIN | 0], v = 120 + Math.random() * 160; for (let i = 0; i < 60; i++) { const a = i / 60 * 2 * Math.PI, w = v * (.55 + Math.random() * .5); P.push({ x: X, y: Y, u: Math.cos(a) * w, v: Math.sin(a) * w, l: 1, f, r: 2 + Math.random() * 3 }); } if (Math.random() < .5) snd.pop(1 + Math.random() * 8 | 0); }
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.l -= dt * .6; if (p.l <= 0) { P.splice(i, 1); continue; } p.u *= 1 - dt * 1.4; p.v = p.v * (1 - dt * 1.4) + 70 * dt; p.x += p.u * dt; p.y += p.v * dt; x.globalAlpha = Math.min(1, p.l * 1.6); x.fillStyle = p.f; x.beginPath(); x.arc(p.x, p.y, p.r * (.5 + p.l * .5), 0, 7); x.fill(); }
+    if (s < 13.5 && c.isConnected) requestAnimationFrame(bild); else c.remove();
+  }; requestAnimationFrame(bild);
+}
 function finish() {
   if (won(g)) {
-    over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec && n <= LEVELS.length) save.best[n] = g.moves; if (n <= LEVELS.length) save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length, probe = n > LEVELS.length;
-    card(`<h2>${last ? `Alle ${LEVELS.length} Level geschafft!` : probe || n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[ALL[n - 1].w].name + ' geschafft!'}</h2><p>${g.moves} Züge${probe ? '' : rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? PROBE.length ? 'Neues testen' : 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last && !PROBE.length ? 1 : n === ALL.length ? LEVELS.length + 1 : n + 1));
+    over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec && n <= LEVELS.length) save.best[n] = g.moves; if (n <= LEVELS.length) save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length, probe = n > LEVELS.length; if (last) feuerwerk();
+    card(`<h2>${last ? `Alle ${LEVELS.length} Level geschafft!` : probe || n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[ALL[n - 1].w].name + ' geschafft!'}</h2>${last ? `<p>Du hast den Goldenen Palast erobert und jede Murmel an ihren Platz gebracht. Respekt!</p>` : ''}<p>${g.moves} Züge${probe ? '' : rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? PROBE.length ? 'Neues testen' : 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last && !PROBE.length ? 1 : n === ALL.length ? LEVELS.length + 1 : n + 1));
   } else {
     over = true; snd.nope();
     card(`<h2>${g.tr.rings < 2 && full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? g.tr.rings > 1 ? 'Beide Ringe sind voll, auch die Weiche hilft nicht mehr.' : 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? start(save.lvl) : undo());

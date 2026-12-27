@@ -1,6 +1,6 @@
 // 3D-Bausteine: Holz, Glas, Murmeln (aus Marble Attaq), Bahn und Röhren.
 import * as T from './three.module.min.js';
-import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR } from './core.js';
+import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR, BEREICH } from './core.js';
 export { T };
 
 export const BALL = .44;
@@ -53,7 +53,12 @@ export const WORLDS = [
   { name: 'Leuchtkäfer', bg: '#17382f', plate: 'walnut', groove: 'moss', rim: 'oak', env: .72, sun: '#f2ffd0', power: 2.3, sky: '#a8e0b0', bits: ['#d8ff5a', .4, .22] },
   { name: 'Raumstation', bg: '#26304d', plate: 'ash', groove: 'slate', rim: 'blue', env: .82, sun: '#ffffff', power: 2.4, sky: '#c8d6ff', bits: ['#ffffff', .16, .05] },
   { name: 'Geisterschloss', bg: '#51407a', plate: 'slate', groove: 'plum', rim: 'ebony', env: .74, sun: '#efe4ff', power: 2.3, sky: '#c9b2ff', bits: ['#e6dcff', .55, .3] },
-  { name: 'Goldmine', bg: '#b9793a', plate: 'walnut', groove: 'stone', rim: 'terra', env: .78, sun: '#ffeabf', power: 2.6, sky: '#ffdca8', bits: ['#ffd44a', .3, .2] }
+  { name: 'Goldmine', bg: '#b9793a', plate: 'walnut', groove: 'stone', rim: 'terra', env: .78, sun: '#ffeabf', power: 2.6, sky: '#ffdca8', bits: ['#ffd44a', .3, .2] },
+  { name: 'Schatzinsel', bg: '#4fbfc4', plate: 'birch', groove: 'terra', rim: 'walnut', env: .82, sun: '#fff4cf', power: 2.6, sky: '#eafcff', bits: ['#ffe58a', .3, .25] },
+  { name: 'Galaxie', bg: '#231a4e', plate: 'slate', groove: 'blue', rim: 'plum', env: .76, sun: '#f0eaff', power: 2.3, sky: '#b7a6ff', bits: ['#ffffff', .26, .08] },
+  { name: 'Wolkenkratzer', bg: '#8fb1cc', plate: 'ash', groove: 'slate', rim: 'coral', env: .84, sun: '#ffffff', power: 2.5, sky: '#f2f8ff', bits: ['#ffffff', .3, .3] },
+  { name: 'Regenbogen', bg: '#f6c9de', plate: 'birch', groove: 'moss', rim: 'pink', env: .84, sun: '#fffbe8', power: 2.5, sky: '#fff4fb', bits: ['#ffffff', .38, -.4] },
+  { name: 'Goldener Palast', bg: '#7a1f3a', plate: 'cherry', groove: 'ebony', rim: 'amber', env: .8, sun: '#ffe2a0', power: 2.7, sky: '#ffc58a', bits: ['#ffd75a', .36, .5] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -100,7 +105,7 @@ export function makeKit(renderer) {
     oak: std({ map: woodTex('#dcb67e', '#93652f', '#f3d9a8') }), ash: std({ map: woodTex('#ece6da', '#b3a58d', '#ffffff') }), moss: std({ map: woodTex('#6f8f45', '#3d5722', '#9dbb6c') }),
     blue: std({ map: woodTex('#4f7fae', '#29507a', '#8bb4d8') }), slate: std({ map: woodTex('#56628c', '#343d63', '#7d89b5') }), ebony: std({ map: woodTex('#33241f', '#160d0a', '#5a4238'), roughness: .45 }),
     teal: std({ map: woodTex('#2f9a94', '#176862', '#7fd0c6') }), terra: std({ map: woodTex('#b5532c', '#7a2f14', '#e08a58') }),
-    citrus: std({ map: woodTex('#f39a2e', '#bf6812', '#ffc56e') }), swing: std({ color: '#7a3cff', roughness: .35 }), flow: std({ color: '#12c4ee', roughness: .35 }), lamp: std({ color: '#ff7a1a', roughness: .45 }),
+    citrus: std({ map: woodTex('#f39a2e', '#bf6812', '#ffc56e') }), schluessel: new T.MeshStandardMaterial({ color: '#ffc61a', roughness: .25, metalness: .35, emissive: '#8a5a00', emissiveIntensity: .5 }), tresor: std({ color: '#25356b', roughness: .45 }), swing: std({ color: '#7a3cff', roughness: .35 }), flow: std({ color: '#12c4ee', roughness: .35 }), lamp: std({ color: '#ff7a1a', roughness: .45 }),
     amber: std({ map: woodTex('#c8842a', '#8a5512', '#eeb35c') }), coral: std({ map: woodTex('#f07a63', '#b94a38', '#ffab98') }),
     pink: std({ map: woodTex('#e489a6', '#b0506f', '#f8bccd') }), plum: std({ map: woodTex('#6d4a80', '#452b57', '#9673a8') }), stone: std({ map: woodTex('#cfc6b6', '#9d9484', '#e9e2d5') }), rock: std({ color: '#7d7a78', roughness: .95, flatShading: true }),
     go: std({ color: '#1fb458', roughness: .4 }), gold: std({ color: '#ffc815', roughness: .3, metalness: .25 }), sign: std({ color: '#d5121e', roughness: .5 }), white: std({ color: '#ffffff', roughness: .6 }),
@@ -150,6 +155,11 @@ export function makeKit(renderer) {
     g.add(m, s); g.userData = { f, m, s, hidden: !!(v & HID), ice: null };
     if (v & ICE) { const i = new T.Mesh(iceG, mat.ice); i.renderOrder = 2; g.add(i); g.userData.ice = i; }
     look(g, symbols); return g;
+  }
+  // Goldener Schlüssel, liegt flach über seiner Murmel
+  function key() {
+    const k = new T.Group(), put = (geo, x, z, rx = 0, rz = 0) => { const o = new T.Mesh(geo, mat.schluessel); o.position.set(x, 0, z); o.rotation.set(rx, 0, rz); o.castShadow = true; k.add(o); };
+    put(new T.TorusGeometry(.19, .065, 10, 24), 0, -.27, Math.PI / 2); put(new T.BoxGeometry(.11, .1, .56), 0, .18); put(new T.BoxGeometry(.2, .1, .09), .12, .28); put(new T.BoxGeometry(.2, .1, .09), .12, .42); k.position.y = .47; return k;
   }
   function look(g, symbols) {
     const u = g.userData; u.m.material = u.hidden ? grey : ballMat[u.f];
@@ -237,9 +247,11 @@ export function makeKit(renderer) {
       }
       let hatch = null; if (veil) { // Klappe über einer verborgenen Röhre, darauf die Farbe, die sie öffnet
         hatch = new T.Group(); hatch.position.set(mo.x + mo.dx * (mid + .1), 0, mo.z + mo.dz * (mid + .1)); hatch.rotation.y = p.rotation.y; g.add(hatch);
-        add(new T.BoxGeometry(1.2, .14, len), mat[W.rim], 0, .07, 0, hatch); for (const s of [-1, 1]) { add(new T.BoxGeometry(.09, .2, len + .09), mat.brass, s * .6, .1, 0, hatch); add(new T.BoxGeometry(1.29, .2, .09), mat.brass, 0, .1, s * len / 2, hatch); }
+        add(new T.BoxGeometry(1.2, .14, len), veil === BEREICH ? mat.tresor : mat[W.rim], 0, .07, 0, hatch); for (const s of [-1, 1]) { add(new T.BoxGeometry(.09, .2, len + .09), mat.brass, s * .6, .1, 0, hatch); add(new T.BoxGeometry(1.29, .2, .09), mat.brass, 0, .1, s * len / 2, hatch); }
         for (const s of [-1, 1]) add(new T.BoxGeometry(1.1, .03, .06), mat.dark, 0, .15, s * len * .3, hatch);
-        add(new T.CylinderGeometry(.5, .56, .16, 28), mat.brass, 0, .2, 0, hatch); const b = marble(veil, symbols); b.position.set(0, .28 + BALL, 0); b.children.forEach(c => { if (c.isSprite) c.userData.turn = p.rotation.y; }); hatch.add(b);
+        if (veil === BEREICH) { // abgeschlossener Bereich: goldenes Schild mit Schlüsselloch, aufrecht zum Betrachter
+          const s = new T.Group(); s.position.y = .2; s.rotation.y = -p.rotation.y; hatch.add(s); hatch.userData.schild = s; add(new T.CylinderGeometry(.5, .56, .16, 32), mat.schluessel, 0, 0, 0, s); add(new T.CylinderGeometry(.15, .15, .05, 20), mat.dark, 0, .09, -.1, s); add(new T.BoxGeometry(.13, .05, .36), mat.dark, 0, .09, .12, s);
+        } else { add(new T.CylinderGeometry(.5, .56, .16, 28), mat.brass, 0, .2, 0, hatch); const b = marble(veil, symbols); b.position.set(0, .28 + BALL, 0); b.children.forEach(c => { if (c.isSprite) c.userData.turn = p.rotation.y; }); hatch.add(b); }
       }
       // Riegel hält die Murmeln zurück, die nicht dran sind
       const gate = new T.Group(); add(new T.CylinderGeometry(.06, .06, 1.1, 12), mat.brass, 0, .1, 0, gate); add(new T.SphereGeometry(.13, 16, 12), mat.brass, 0, .68, 0, gate); gate.visible = false; q.add(gate);
@@ -309,5 +321,5 @@ export function makeKit(renderer) {
     const next = new T.Mesh(new T.TorusGeometry(.4, .07, 10, 32), new T.MeshBasicMaterial({ color: '#fff3a0' })); next.rotation.x = Math.PI / 2; next.position.y = .27 + H; next.visible = false; g.add(next);
     Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, next, sw, jar, rail, magnet }); return g;
   }
-  return { env, mat, marble, look, table, CY, MY };
+  return { env, mat, marble, key, look, table, CY, MY };
 }

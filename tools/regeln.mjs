@@ -47,6 +47,9 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   // Magnet: lädt sich mit seiner Farbe auf und holt vier Murmeln von überall, auch aus Eis, unter einer Klappe und aus der unteren Röhre
   g = make({ s: 'oval', c: 4, m: [1], v: [0, 0, 0, 5, 0, 0], e: [[2, 3], 0, 0, 0, 0, 0], t: [[1, 4], [1, 1, 1], [3, 2, 6 + ICE], [2, 5], [7, 2 + ICE], []] }, ph); assert.equal(canTap(g, 9), false); tap(g, 0); rest(g); tap(g, 0); rest(g); assert.equal(g.mag, 1); assert.equal(colors(g.tubes[0]), '23');
   assert.ok(tap(g, 9)); assert.equal(g.arm, 1); assert.ok(tap(g, 4)); rest(g); assert.equal(g.done, 2); assert.equal(g.mag, 0); assert.equal(g.arm, 0); assert.ok(!g.tubes.flat().some(m => col(m) === 2)); assert.equal(colors(g.tubes[3]), '5'); assert.equal(canTap(g, 9), false);
+  // Schlüsselmurmel: Liegt sie frei, geht der abgeschlossene Bereich auf, vorher nicht; holt sie der Magnet, geht er auch auf
+  { const lv = { s: 'oval', c: 5, v: [0, 0, 0, 99, 99, 0], x: [0, 0], t: [[1, 4, 2], [2], [4], [3, 1], [1, 3], []] }; g = make(lv, ph); assert.equal(canTap(g, 3), false); tap(g, 0); rest(g); assert.equal(g.veil[3], 99); tap(g, 0); rest(g); assert.equal(g.key, 0); assert.deepEqual(g.veil.filter(Boolean), []); assert.equal(canTap(g, 3), true); assert.equal(colors(g.tubes[0]), '1');
+    g = make({ ...lv, m: [0], t: [[1, 4, 2], [2, 1], [4], [3, 1], [1, 3], []] }, ph); tap(g, 9); assert.ok(tap(g, 1)); rest(g); assert.equal(g.key, 0); assert.deepEqual(g.veil.filter(Boolean), []); }
   // Doppelring: Die Weiche zeigt anfangs auf den ersten Ring (Röhren 0-3), umgestellt auf den zweiten (4-7)
   const dl = { s: 'doppel', c: 3, t: [[1, 2], [3, 1], [3, 1], [], [2], [3, 2], [1], []] };
   g = make(dl, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[3]), '2');

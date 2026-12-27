@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
-import { random, solve, robust, luck, traps } from './solver.mjs';
+import { random, solve, robust, luck, traps, quote } from './solver.mjs';
 import { make, copy, canTap, tap, step, settled, DS } from '../core.js';
 import { LEVELS as OLD } from '../levels.js';
 
@@ -44,7 +44,7 @@ function plan(i) {
 // Ab Level 101: feste Tabelle, je Zeile ein Kapitel. Form und Röhrenzahl, dann Elemente:
 // V/v gefüllte/leere verborgene Röhre, E Einbahn, S Steine, Z Zwillinge, h verdeckt, i Eis, l Farbschloss, k kurze, g lange Röhre, e zusätzliche leere, T keine freie Röhre,
 // dahinter wahlweise die freien Plätze auf der Bahn;
-// B Doppeldecker, N Magnet, M Paar aus einfarbiger und gestreifter Sorte, A Abstellgleis, R Durchlaufröhre, J/JJ Sammelglas mit 2/3 Plätzen, U Drehröhre, W gesperrte Schale (wachsende Bahn), Q feste Reihenfolge, F Klappenröhre, C/D Kette aus zwei/drei verborgenen Röhren
+// Y/YY Schlüsselmurmel mit abgeschlossenem Bereich aus 2/3 Röhren, B Doppeldecker, N Magnet (NN zwei Ladungen), M Paar aus einfarbiger und gestreifter Sorte, A Abstellgleis, R Durchlaufröhre, J/JJ Sammelglas mit 2/3 Plätzen, U Drehröhre, W gesperrte Schale (wachsende Bahn), Q feste Reihenfolge, F Klappenröhre, C/D Kette aus zwei/drei verborgenen Röhren
 const FORM = { o: 'oval', k: 'kreis', b: 'bohne', a: 'acht', d: 'doppel' };
 const TAB = [
   ['o6 v', 'o6 V', 'k8 vh', 'o8 Vi', 'b8 vk', 'o8 Tvh', 'a8 Vh', 'k8 Vil', 'b10 Vvh', 'o10 VVih'],
@@ -81,7 +81,12 @@ const TAB = [
   ['o8 BF', 'a8 BSh', 'd10 eMUh', 'k10 BBElh', 'o10 BWWh', 'b10 BCh', 'd10 eMRh', 'o10 BBJh', 'b10 BZih', 'o12 BBMRUh'],
   ['o6 N', 'o8 NTh', 'k8 Nh', 'b10 NBTh', 'o10 NTih', 'k10 NBTh', 'o10 NSTh', 'o10 NBRTh', 'b10 NTh', 'o12 NBVvh'],
   ['o8 NFT', 'a8 NTh', 'd10 eMUih', 'b10 NBTUh', 'o10 NWWTh', 'k10 NElh', 'd10 eMSFh', 'o10 NBTkh', 'b10 NCTh', 'o12 NBMRUh'],
-  ['o8 NBi', 'k10 BVh', 'd10 eMMlh', 'o10 NTRh', 'b10 BAh', 'o10 NBTh', 'd10 eMWWUh', 'a8 BNTh', 'b10 NBCh', 'o12 NBBMRUWWFSh 45']
+  ['o8 NBi', 'k10 BVh', 'd10 eMMlh', 'o10 NTRh', 'b10 BAh', 'o10 NBTh', 'd10 eMWWUh', 'a8 BNTh', 'b10 NBCh', 'o12 NBBMRUWWFSh 45'],
+  ['o8 Y', 'k8 Y', 'o10 YYh', 'b10 YBh', 'o10 Yih', 'k10 YUh', 'd10 eYh', 'o10 YRSh', 'b10 YTh', 'o12 YYBMh'],
+  ['d8 eMh', 'd10 eMUh', 'd10 eYh', 'd10 eMRh', 'd10 eMSh', 'd10 eMWWh', 'd10 eYUh', 'd10 eMZh', 'd10 eMFRh', 'd10 eMYUh'],
+  ['o8 BBh', 'o10 NTh', 'b10 BBBh', 'o10 NNTh', 'k10 BBYh', 'o10 NNTBh', 'b10 BBUh', 'k10 NNTih', 'o10 BBBRh', 'o12 NNBBBMh'],
+  ['o10 JYh', 'b10 BQh', 'k10 VEih', 'o10 CWWh', 'b10 ZRSh', 'o10 NBYh', 'd10 eMYFh', 'a8 VQh', 'o10 JRUh', 'o12 YYNBMRh'],
+  ['o10 YBih', 'k10 NNTBh', 'd10 eYSh', 'b10 JBUh', 'o10 YWWRh', 'o10 NTBFh', 'd10 eMRWWh', 'k10 VBSh', 'b10 YYBNh', 'o12 YYNNBBMUWWRSh 56']
 ];
 const TIPS = {
   101: 'Neu: Unter der Klappe steckt eine Röhre. Sie taucht auf, sobald die Farbe auf der Klappe fertig ist.', 102: 'Verborgene Röhren können auch neue Murmeln mitbringen.', 106: 'Keine freie Röhre in Sicht. Welche Farbe öffnet dir eine?',
@@ -95,6 +100,7 @@ const TIPS = {
   271: 'Neu: Die Bahn wächst. Ein Schloss auf der Bahn öffnet sich, sobald seine Farbe fertig ist. Dann hast du einen Platz mehr.', 274: 'Wachsende Bahn und Drehröhre zusammen.', 277: 'Auch auf dem Doppelring gibt es Schlösser, auf jedem Ring eins.', 280: 'Drei Schlösser: Am Anfang ist die Bahn eng, am Ende wird sie weit.', 291: 'Der Drachenhort: Hier hütet jede Röhre ein Geheimnis.', 300: 'Level 300: Schlösser, Drehröhre, Klappe, Kette und Steine. Viel Spaß beim großen Finale!',
   301: 'Neu: die Durchlaufröhre. Gekippt wird vorn, neue Murmeln kommen hinten hinein. Für sie zählt die Farbe am hinteren Ende.', 302: 'Was zuerst drin war, kommt auch zuerst wieder heraus.', 306: 'Hinten auffüllen, vorn leeren: Das geht in derselben Röhre.', 311: 'Die Durchlaufröhre trifft auf den Doppelring.', 320: 'Durchlaufröhren, Drehröhre, Schlösser und feste Reihenfolge.',
   321: 'Neu: das Sammelglas. Was in keine Röhre passt, rollt von selbst hinein. Tippe das Glas an, dann suchen alle Murmeln darin neu.', 322: 'Passt nicht alles auf die Bahn, rollt nur ein Teil aus dem Glas: was am längsten darin liegt, zuerst.', 324: 'Sammelglas und Durchlaufröhre zusammen.', 329: 'Keine freie Röhre, dafür ein Glas mit drei Plätzen.', 341: 'Das Nordmeer: Ab hier ist alles dabei.', 350: 'Level 350: Glas, Durchlauf, Drehröhre, Schlösser, Klappe, Kette und Steine. Viel Spaß!',
+  451: 'Neu: der Schlüssel. Lege die Murmel mit dem goldenen Schlüssel frei, dann öffnet er den ganzen abgeschlossenen Bereich.', 452: 'Liegt die Schlüsselmurmel an der Öffnung, fliegt der Schlüssel von selbst los.', 454: 'Schlüssel und Doppeldecker zusammen.', 459: 'Keine freie Röhre: Erst der Schlüssel schafft Bewegung.', 461: 'Die Galaxie: noch einmal zwei Ringe und eine Weiche.', 463: 'Zwei Ringe und ein abgeschlossener Bereich.', 471: 'Hoch hinaus: Doppeldecker und Magnete.', 474: 'Neu: ein Magnet mit zwei Ladungen. Die erste hast du sofort. Danach zeigt der Kern, welche Farbe ihn noch einmal auflädt.', 481: 'Regenbogen: das Beste aus allen Kapiteln.', 491: 'Der Goldene Palast, das letzte Kapitel.', 499: 'Nur noch dieses eine Level bis zur 500!', 500: 'Level 500, das große Finale: Schlüssel, zwei Magnetladungen, Doppeldecker, Drehröhre, Durchlauf, Schlösser und Steine. Viel Glück!',
   401: 'Neu: der Doppeldecker, zu erkennen an den goldenen Leisten. Ist die obere Röhre leer oder fertig, kommt darunter eine zweite hoch.', 402: 'Zwei Doppeldecker: Überlege, welchen du zuerst öffnest.', 406: 'Drei Doppeldecker, zwölf Murmeln warten noch unten.', 411: 'Doppeldecker und Klappe zusammen.',
   421: 'Neu: der Magnet. Tippe ihn an und dann eine Röhre: Alle vier Murmeln ihrer vordersten Farbe fliegen zu ihm und sind fertig. Das geht nur einmal.', 423: 'Zeigt der Magnet einen farbigen Kern, ist er noch leer. Er lädt sich auf, sobald diese Farbe fertig ist.', 424: 'Der Magnet holt Murmeln auch aus dem unteren Stock.', 422: 'Keine freie Röhre: Ohne den Magneten geht hier nichts. Wähle die richtige Farbe.', 441: 'Die Goldmine: Doppeldecker, Magnet und alles, was du schon kennst.', 450: 'Level 450: Magnet, zwei Doppeldecker und fast alles andere. Viel Spaß!',
   351: 'Neu: gestreifte Murmeln. Rot und Rot gestreift sind zwei verschiedene Sorten und gehören nicht zusammen.', 352: 'Schau genau hin: einfarbig zu einfarbig, gestreift zu gestreift.', 360: 'Elf Sorten auf einem Brett und keine freie Röhre.', 361: 'Streifen auf dem Doppelring: Die Scheiben in der Mitte zeigen, welche Sorte wohin gehört.',
@@ -105,18 +111,21 @@ function plan2(i) {
   const ch = i / 10 | 0, k = i % 10, [form, el, cups] = TAB[ch - 10][k].split(' '), n = +form.slice(1), c = x => el.split(x).length - 1, T = c('T');
   const chain = c('D') ? 3 : c('C') ? 2 : 0, vf = c('V') + chain, ve = c('v'), one = c('E'), b = c('S') ? (n < 10 || i === 199 || form[0] === 'd' ? 2 : 3) : 0, lock = c('l'), k3 = c('k'), k5 = c('g'), e = (T || lock ? 0 : 1) + ve + c('e');
   const f = Math.min(14, n - e - one - k3 - lock + c('B')), dop = form[0] === 'd', W = c('W'), J = c('J'), A = c('A'), B = c('B'), N = c('N'), frei = cups ? cups.split('').map(Number)  : dop ? (i >= 350 ? [2] : b ? [2, 3] : k > 5 ? [2, 3] : n > 9 ? [3, 4] : [3]) : (J || A || N) && k < 9 ? (T ? N ? [3, 4] : [4, 5, 6] : [3, 4]) : T ? (W ? [5, 6] : n < 10 ? [6, 7] : [7, 8]) : W ? (k < 2 ? [3] : [3, 4]) : k < 2 ? [5] : ch > 14 && k > 4 ? (n > 9 ? [3, 4, 5] : [3, 4]) : n > 9 ? [4, 5, 6] : [4, 5];
-  return { s: FORM[form[0]], n, f, c: frei.map(x => dop ? x + Math.ceil(b / 2) + Math.ceil(W / 2) : Math.min(9, x + b + W)), spin: c('U'), flow: c('R'), jar: J && J + 1, rail: A ? 4 : 0, deck: B, magnet: N, voll: N && ch === 42 && k < 2, muster: Math.max(c('M'), f - 10), grow: W, erste: [9, 10, 12, 13, 14, 15, 15, 16, 16, 19][k], heim: dop, b, e, vf, ve, one, chain, flap: c('F'), order: c('Q'), twin: c('Z'), lock, k3, k5, hid: c('h') ? 3 + (k >> 1) + (n > 9 ? 2 : 0) + (ch > 14 ? 2 : 0) : 0, ice: c('i') ? 2 + (k > 5) : 0, streng: N && T, goal: GOAL[k] * Math.max(.12, 1 - .05 * (ch - 10)) * (k === 9 && ch > 14 ? 0 : 1), w: ch, h: TIPS[i + 1] || '', art: el, neu: true };
+  return { s: FORM[form[0]], n, f, c: frei.map(x => dop ? x + Math.ceil(b / 2) + Math.ceil(W / 2) : Math.min(9, x + b + W)), spin: c('U'), flow: c('R'), jar: J && J + 1, rail: A ? 4 : 0, deck: B, key: c('Y') && c('Y') + 1, magnet: N, voll: N && ch === 42 && k < 2, muster: Math.max(c('M'), f - 10), grow: W, erste: [9, 10, 12, 13, 14, 15, 15, 16, 16, 19][k], heim: dop, b, e, vf, ve, one, chain, flap: c('F'), order: c('Q'), twin: c('Z'), lock, k3, k5, hid: c('h') ? 3 + (k >> 1) + (n > 9 ? 2 : 0) + (ch > 14 ? 2 : 0) : 0, ice: c('i') ? 2 + (k > 5) : 0, streng: N && T, goal: GOAL[k] * Math.max(.12, 1 - .05 * (ch - 10)) * (k === 9 && ch > 14 ? 0 : 1), w: ch, h: TIPS[i + 1] || '', art: el, neu: true };
 }
 // Ab Level 251: Jeder Zug der Lösung geht immer gleich aus, die erste Farbe lässt nicht zu lange auf sich warten (erste),
 // und jede Drehröhre dreht sich im Lauf der Lösung mindestens einmal mit Wirkung (insgesamt mindestens zwei Drehungen)
 function fest(lv, p, v) {
   if (!solve(lv, 1000, v * 1.5)) return null; const sol = solve(lv, 700, v * 1.5, null, true); if (!sol || sol.length > (p.f > 11 ? 56 : 46)) return null;
-  const g = make(lv), auf = new Set(), schloss = [], n = g.tr.n; let erste = 0, dreh = 0, hinten = 0, glas = 0, gleis = 0, mag = 0; sol.forEach((t, k) => { if (t === n + 1) glas++; if (t === n + 2) gleis++; if (t === n + 3) { mag = g.done + 1; if (!erste) erste = k + 2; } tap(g, t); while (!settled(g)) step(g, DS, (e, x) => { if (e === 'in' && g.flow[x] && g.tubes[x].length > 1) hinten++; if (e === 'turn') { auf.add(x); dreh++; } if (e === 'open') schloss.push([g.done, k]); if (e === 'lock' && !erste) erste = k + 1; }); });
+  const g = make(lv), auf = new Set(), schloss = [], n = g.tr.n; let erste = 0, dreh = 0, hinten = 0, glas = 0, gleis = 0, mag = 0, ladung = 0, offen = 0; sol.forEach((t, k) => { if (t === n + 1) glas++; if (t === n + 2) gleis++; if (t === n + 3) { mag ||= g.done + 1; ladung++; if (!erste) erste = k + 2; } tap(g, t); while (!settled(g)) step(g, DS, (e, x) => { if (e === 'in' && g.flow[x] && g.tubes[x].length > 1) hinten++; if (e === 'key') offen = k + 1; if (e === 'turn') { auf.add(x); dreh++; } if (e === 'open') schloss.push([g.done, k]); if (e === 'lock' && !erste) erste = k + 1; }); });
   // Schlösser: das erste spätestens mit der dritten fertigen Farbe und vor zwei Dritteln der Züge, nach dem letzten bleiben noch mindestens zwei Farben
   if (p.grow && (schloss[0][0] > 3 || schloss[0][1] > sol.length * .66 || schloss.at(-1)[0] > p.f - 2)) return null;
   // Durchlaufröhre, Sammelglas und Abstellgleis müssen in der Lösung auch wirklich gebraucht werden
   if (p.flow && !hinten || p.jar && !glas || p.rail && !gleis) return null;
   // Magnet: Er muss gebraucht werden (ohne freie Röhre: ohne ihn findet sich keine Lösung) und nicht erst ganz am Ende
+  // Schlüssel: Der Bereich geht nicht sofort auf, aber spätestens nach 60 % der Züge
+  if (p.key && (offen < 3 || offen > sol.length * .6)) return null;
+  if (p.magnet > ladung) return null;
   if (p.magnet && (!mag || mag > p.f - 2 || p.streng && solve({ ...lv, m: undefined }, 600))) return null;
   return erste <= p.erste + (p.streng ? 4 : 0) && dreh >= (p.spin ? 2 : 0) && auf.size >= (p.spin || 0) ? sol : null;
 }
@@ -140,10 +149,13 @@ function search(i, limit) {
     // Schlösser sollen früh aufgehen: Farben nehmen, die in einer gefundenen Lösung als erste fertig werden
     if (p.grow) { const s0 = solve(lv, 1500, Math.random() * 2); if (!s0) continue; const g = make(lv), a = []; for (const t of s0) { tap(g, t); while (!settled(g)) step(g, DS, (e, _, m) => { if (e === 'lock') a.push(m[0] & 15); }); } lv.g = a.filter(c => !lv.v?.includes(c)).slice(0, p.grow); }
     // Magnet früh laden: mit einer Farbe, die sich ohne ihn als erste oder zweite fertig machen lässt
-    if (p.magnet && !p.voll) { const a = p.streng && Math.random() < .5 ? [] : frueh(lv); lv.m = [a.length ? a[a.length - 1] : 0]; } // sonst ist er von Anfang an geladen
+    if (p.magnet > 1) { // zwei Ladungen: die erste sofort, die zweite durch eine der nächsten Farben
+      lv.m = [0]; const s0 = solve(lv, 1200, Math.random() * 2); if (!s0) continue; const g = make(lv), a = []; for (const t of s0) { tap(g, t, (e, x) => { if (e === 'pull') a.push(-x); }); while (!settled(g)) step(g, DS, (e, _, m) => { if (e === 'lock') a.push(m[0] & 15); }); } const b = a.filter(x => x > 0).slice(0, 3); if (!b.length) continue; lv.m = [0, b[Math.random() * b.length | 0]];
+    } else if (p.magnet && !p.voll) { const a = p.streng && Math.random() < .5 ? [] : frueh(lv); lv.m = [a.length ? a[a.length - 1] : 0]; } // sonst ist er von Anfang an geladen
     // Doppelring: Lösungen über 42 Schritte werden abgewertet, sonst wird es mühsam
     for (let v = 0; v < (p.neu ? 5 : p.art === 'voll' ? 4 : 1); v++) {
       const sol = i < 250 ? solve(lv, 1500, v * 1.5) : fest(lv, p, v); if (!sol || !robust(lv, sol, 40)) continue;
+      if (i >= 450 && quote(lv) < (i % 10 === 9 ? .6 : .8)) break;
       const q = luck(lv, 80), g = Math.abs(q - p.goal) - (p.neu ? (i % 10 < 5 ? .2 : .8) * traps(lv, sol) : 0) + (p.heim ? Math.max(0, sol.length - 42) * .015 : 0); if (g < gap && robust(lv, sol, 250)) { gap = g; best = { ...lv, w: p.w, ...(p.h && { h: p.h }), sol, q: +q.toFixed(2) }; } break;
     }
     if (best && gap < .04 + p.goal * .08) break;
@@ -151,7 +163,7 @@ function search(i, limit) {
   return [i, best, `${i + 1}: ${p.art}, ${p.s} ${p.n} Röhren, ${p.f} Farben, ${best.c} Plätze, ${best.sol.length} Züge, planlos ${(best.q * 100).toFixed(0)} % (Ziel ${(p.goal * 100).toFixed(0)})`];
 }
 const HEAD = `// Erzeugt mit tools/gen.mjs. s Form, t Röhren (unten → oben; +16 verdeckt, +32 Eis), k Plätze, c Schalen, o Farbschloss, w Welt, h Hinweis,
-// v verborgen bis Farbe, r Einbahn, z Zwilling + 1, b Steine, a Abfolge der Farben, f Klappe, y Heimatringe der Farben, u Drehröhre, g gesperrte Schalen, e untere Röhren der Doppeldecker, m Farben, die den Magneten laden (0 = geladen),
+// v verborgen bis Farbe, r Einbahn, z Zwilling + 1, b Steine, a Abfolge der Farben, f Klappe, y Heimatringe der Farben, u Drehröhre, g gesperrte Schalen, e untere Röhren der Doppeldecker, m Farben, die den Magneten laden (0 = geladen), x Schlüsselmurmel [Röhre, Platz],
 // sol geprüfte Lösung (Röhrennummern), q Gewinnquote bei planlosem Tippen
 export const LEVELS = [\n`;
 if (!isMainThread) parentPort.on('message', ([i, limit]) => parentPort.postMessage(search(i, limit)));

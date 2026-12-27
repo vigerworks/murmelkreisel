@@ -34,6 +34,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 #veil{position:fixed;inset:0;background:#2b160c80;display:grid;place-items:center;padding:16px}
 #card{width:min(420px,100%);max-height:100%;overflow:auto;background:var(--pale);border-radius:28px;padding:26px 24px 24px;box-shadow:0 8px 0 #2b160c;outline:none;animation:pop .3s cubic-bezier(.3,1.5,.5,1)}
 @keyframes pop{from{transform:scale(.85);opacity:0}}
+#feuerwerk{position:fixed;inset:0;z-index:60;pointer-events:none}
 #card h2{font:400 34px/1.05 "Lilita One",sans-serif;margin:0 0 10px;text-wrap:balance}
 #card p{margin:0 0 14px}
 .row{display:flex;gap:10px;margin-top:18px}
