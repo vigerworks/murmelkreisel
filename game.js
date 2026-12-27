@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES, COLORS, PLAIN } from './scene.js';
-import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, barred, STONE, ICE, schwer, frei, gewicht } from './core.js';
+import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, barred, STONE, ICE, schwer, frei, gewicht, kette } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import { karte, bild, ANDENKEN } from './karte.js';
@@ -135,6 +135,7 @@ function pose(dt) {
     const [p, q] = [r.a, r.b].map((t, k) => { const u = board.userData.tubes[t].userData, m = g.tr.tubes[t], l = u.len + .2; return r.e[k].position.set(m.x + m.dx * Math.cos(u.ang) * l, kit.MY + .3 + Math.sin(u.ang) * l, m.z + m.dz * Math.cos(u.ang) * l); });
     axis.subVectors(q, p); const l = axis.length(); r.m.position.addVectors(p, q).multiplyScalar(.5); r.m.scale.y = l; r.m.quaternion.setFromUnitVectors(Y, axis.multiplyScalar(1 / l));
   }
+  for (let i = chains.length - 1; i >= 0; i--) { const c = chains[i]; if (c.los && (c.k += dt / .55) >= 1) { c.o.parent?.remove(c.o); c.o.dispose(); chains.splice(i, 1); continue; } c.pa = c.los ? c.pa : c.a.m.position.clone(); c.pb = c.los ? c.pb : c.b.m.position.clone(); kit.strecke(c.o, c.pa, c.pb, c.k); }
   for (const o of melting) { o.s -= dt * 2.2; o.m.scale.setScalar(Math.max(.01, o.s)); if (o.s <= 0) { o.m.parent?.remove(o.m); melting.delete(o); } }
   for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); o.m.visible = o.cup >= 0 || !!o.jar || !!o.park || board.userData.tubes[o.t].userData.rise > 0; const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
 }
@@ -152,6 +153,7 @@ function event(e, t, m) {
   if (e === 'pout') { const o = balls.get(id(m)); o.park = 0; o.cup = g.cups.indexOf(m); shift(o); snd.tick(); for (const b of balls.values()) if (b.park) { const k = g.park.findIndex(x => balls.get(id(x)) === b) + 1; if (k !== b.park) { b.park = k; shift(b); } } }
   if (e === 'show') { const b = balls.get(id(m)).m; b.userData.hidden = false; kit.look(b, save.sym); snd.knock(); }
   if (e === 'thaw') { snd.crack(); for (const o of balls.values()) { const i = o.m.userData.ice; if (i && !(o.cup < 0 && !o.jar && !o.park && g.veil[o.t])) { melting.add({ m: i, s: 1 }); o.m.userData.ice = null; } } }
+  if (e === 'kette') { const c = chains.find(c => c.nr === t); if (c) { c.los = true; for (const o of [c.a, c.b]) if (o.m.userData.reif) { melting.add({ m: o.m.userData.reif, s: 1 }); o.m.userData.reif = null; } } snd.crack(); toast('Die Kette ist aufgesprungen.', 1800); }
   if (e === 'swap') { for (const o of balls.values()) if (o.cup === t || o.cup === m) { o.cup = o.cup === t ? m : t; shift(o); } snd.tick(); }
   if (e === 'stone') { const q = board.userData.stones[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.stones[t] = null; } snd.crack(); }
   if (e === 'open') { const q = board.userData.lids[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.lids[t] = null; } snd.lever(); toast('Ein weiterer Platz auf der Bahn ist frei.', 2000); }
@@ -181,8 +183,9 @@ function event(e, t, m) {
 }
 
 /* ---------- Ablauf ---------- */
+let chains = []; // Ketten zwischen zwei Murmeln: { o Glieder, a, b Murmeln, nr, k Fortschritt beim Aufspringen }
 let lower = []; // untere Röhren der Doppeldecker, für die Herkunft fliegender Murmeln
-const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, key: id(m), cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); if (schwer(g, m)) kit.panzer(b); if (g.key && id(m) === g.key) { b.userData.key = kit.key(); b.add(b.userData.key); } return o; };
+const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { m: b, key: id(m), cup: -1, t: 0, d: 0, v: 0, k: 1, off: new T.Vector3() }; balls.set(id(m), o); if (schwer(g, m)) kit.panzer(b); const kn = kette(g, m); if (kn) kit.reifen(b, kn); if (g.key && id(m) === g.key) { b.userData.key = kit.key(); b.add(b.userData.key); } return o; };
 const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = g.flow[t] && !g.lock[t] ? .52 + (g.tubes[t].length - 1 - j) * .9 : slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
 function build(state) {
   if (board) { scene.remove(board); board.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
@@ -194,6 +197,7 @@ function build(state) {
   g.park.forEach((m, k) => { add(m).park = k + 1; });
   g.won.forEach(({ c, t }, k) => { if (t >= 0) { for (let j = 0; j < 4; j++) lay(c + 64 * (1000 + k * 4 + j), t, j); board.userData.tubes[t].userData.ck.visible = true; } trophy(c, place0(c, k), 0); });
   for (const o of balls.values()) o.m.position.copy(target(o));
+  chains = g.chains.map(([a, b, nr]) => { const o = kit.chain(nr); board.add(o); return { o, a: balls.get(a), b: balls.get(b), nr, k: 0 }; });
   camera(); orient(); pose(0); hud();
 }
 function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.traverse(o => { if (o.userData.level !== undefined) o.rotation.y = -o.userData.level - board.rotation.y; if (o.isSprite) { o.position.copy(upL); if (o.userData.turn) o.position.applyAxisAngle(Y, -o.userData.turn); } }); }
@@ -232,7 +236,7 @@ function press(t) {
   if (g.arm) { if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); return toast(g.tubes[t].length ? 'Warte kurz, bis alle Murmeln liegen.' : 'Diese Röhre ist leer. Wähle eine mit Murmeln.', 2200); } push(); toast(''); tap(g, t, event); flash(t, '#39e0ff'); hud(); return; }
   const why = waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : g.due[t] ? 'Warte kurz, die Röhre dreht sich gleich um.' : '';
   if (why) { snd.nope(); flash(t, '#ff3b2f'); return toast(why, 2600); }
-  if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(blocked(g, t) ? g.tr.rings < 2 ? 'Die Bahn ist voll.' : `Der ${ringNom(+g.cross)} Ring ist voll.${room(g, 1 - g.cross) > 0 ? ' Stell die Weiche um oder schaff dort Platz.' : ''}` : schwer(g, g.tubes[t].at(-1)) && frei(g) < 2 ? 'Die Stahlkugel braucht zwei freie Plätze auf der Bahn.' : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
+  if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(blocked(g, t) ? g.tr.rings < 2 ? 'Die Bahn ist voll.' : `Der ${ringNom(+g.cross)} Ring ist voll.${room(g, 1 - g.cross) > 0 ? ' Stell die Weiche um oder schaff dort Platz.' : ''}` : schwer(g, g.tubes[t].at(-1)) && frei(g) < 2 ? 'Die Stahlkugel braucht zwei freie Plätze auf der Bahn.' : kette(g, g.tubes[t].at(-1)) ? 'Diese Murmel hängt an der Kette. Leg erst ihr Gegenstück frei.' : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
   push(); toast('');
   tap(g, t); flash(t, '#12cfff'); if (navigator.vibrate) try { navigator.vibrate(8); } catch { } hud();
 }

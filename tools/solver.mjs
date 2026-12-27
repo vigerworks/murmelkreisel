@@ -1,7 +1,7 @@
-import { schwer, track, tubeLen, atHome, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
+import { kette, schwer, track, tubeLen, atHome, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
 // Bewertung einer Stellung: fertige Farben, Murmeln auf der Bahn, Farbwechsel in den Röhren, Murmeln fern der Heimat
-const wert = g => g.done * 5 - (g.key ? 4 : 0) - g.jar.length * .8 - g.park.length * .6 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
-const key = g => g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0)).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => (m & 15) + (schwer(g, m) ? 64 : 0)).sort().join() + '/' + g.veil.join() + g.flap.join('') + (g.rail ? '/' + g.sig + g.park.map(m => m & 15).join() : '') + (g.load.length ? '/' + g.mag + g.arm : '') + (g.deck.some(Boolean) ? '/' + g.deck.map(a => a ? a.length : 0).join('') : '') + (g.glass ? '/' + g.jar.map(m => m & 15).sort().join() : '');
+const wert = g => g.done * 5 - (g.key ? 4 : 0) - g.chains.length * 1.5 - g.jar.length * .8 - g.park.length * .6 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
+const key = g => g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0) + 128 * kette(g, m)).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => (m & 15) + (schwer(g, m) ? 64 : 0)).sort().join() + '/' + g.veil.join() + g.flap.join('') + (g.rail ? '/' + g.sig + g.park.map(m => m & 15).join() : '') + (g.load.length ? '/' + g.mag + g.arm : '') + (g.deck.some(Boolean) ? '/' + g.deck.map(a => a ? a.length : 0).join('') : '') + (g.glass ? '/' + g.jar.map(m => m & 15).sort().join() : '');
 // Gibt die Zugfolge zurück, null ohne Lösung; solve.all = true, wenn wirklich alles durchsucht wurde
 // noise > 0 mischt die Reihenfolge der Versuche und führt so zu anderen Lösungen
 // sicher = true lässt nur Züge zu, die zu jedem Zeitpunkt des Tippens dasselbe ergeben
@@ -70,7 +70,7 @@ const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i;
 // p: s Form, n Röhren, f Farben, c Schalen, e leere Röhren, k3/k5 Zahl kurzer und langer Röhren, hid, ice, lock, d,
 // vf/ve gefüllte und leere verborgene Röhren (ve zählt zu e), one Einbahnröhren, twin Zwillingspaare, b Steine,
 // chain Länge einer Kette verborgener Röhren (in vf enthalten), flap Klappenröhren, order feste Reihenfolge, spin Drehröhren, grow gesperrte Schalen, flow Durchlaufröhren, jar Plätze im Sammelglas, rail Plätze auf dem Abstellgleis, muster Paare aus einfarbiger und gestreifter Sorte,
-// key Röhren im abgeschlossenen Bereich (öffnet die Schlüsselmurmel), deck Doppeldecker (je vier Murmeln in der unteren Röhre), steel Stahlkugeln, magnet Zahl der Magnetladungen (voll: die erste von Anfang an)
+// key Röhren im abgeschlossenen Bereich (öffnet die Schlüsselmurmel), deck Doppeldecker (je vier Murmeln in der unteren Röhre), steel Stahlkugeln, kette Paare aus Kettenmurmeln, magnet Zahl der Magnetladungen (voll: die erste von Anfang an)
 export function random(p) {
   let tight = 0;
   for (;;) {
@@ -108,8 +108,14 @@ export function random(p) {
     if (p.hid) for (const a of unten) if (a) for (let j = 0; j < 3; j++) if (Math.random() < .4) a[j] |= HID;
     // Stahlkugeln: offen sichtbar, nicht ganz unten, jede in einer anderen Farbe und Röhre
     const stahl = []; if (p.steel) { for (const [i, j] of pos(j => j > 0)) if (stahl.length < p.steel && !(t[i][j] & (HID | ICE)) && !stahl.some(([a, b]) => a === i || (t[a][b] & 15) === t[i][j])) stahl.push([i, j]); if (stahl.length < p.steel) continue; }
+    // Kettenmurmeln: offen sichtbar, je Röhre höchstens eine; die erste sperrt meist gleich ihre Röhre, die zweite liegt unter fremden Farben
+    const glied = []; if (p.kette) {
+      const belegt = new Set(stahl.map(a => a[0])), vorne = (i, j) => t[i].slice(j).every(m => (m & 15) === (t[i][j] & 15)), da = pos(() => true).filter(([i, j]) => !v[i] && !(t[i][j] & (HID | ICE)) && !belegt.has(i));
+      for (let q = 0; q < p.kette; q++) { const nah = Math.random() < .7, a = da.find(([i, j]) => !belegt.has(i) && (!nah || vorne(i, j))); if (!a) break; belegt.add(a[0]); const b = da.find(([i, j]) => !belegt.has(i) && !vorne(i, j)); if (!b) break; belegt.add(b[0]); glied.push([...a, ...b]); }
+      if (glied.length < p.kette) continue;
+    }
     if (p.magnet && keys.length < p.magnet) continue;
-    const lv = { s: p.s, t, c: p.c }; if (p.deck) lv.e = unten; if (p.key) lv.x = [halter, stelle]; if (p.steel) lv.i = stahl; if (p.magnet) lv.m = p.voll ? [0] : keys.splice(0, p.magnet); if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.rail) lv.p = p.rail; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
+    const lv = { s: p.s, t, c: p.c }; if (p.deck) lv.e = unten; if (p.key) lv.x = [halter, stelle]; if (p.steel) lv.i = stahl; if (p.kette) lv.n = glied; if (p.magnet) lv.m = p.voll ? [0] : keys.splice(0, p.magnet); if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.rail) lv.p = p.rail; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
   }
 }
 

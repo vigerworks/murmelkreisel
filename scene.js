@@ -1,6 +1,6 @@
 // 3D-Bausteine: Holz, Glas, Murmeln (aus Marble Attaq), Bahn und Röhren.
 import * as T from './three.module.min.js';
-import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR, BEREICH, id } from './core.js';
+import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR, BEREICH, QUAD, id } from './core.js';
 export { T };
 
 export const BALL = .44;
@@ -64,7 +64,12 @@ export const WORLDS = [
   { name: 'Venedig', bg: '#5fa9b5', plate: 'ash', groove: 'coral', rim: 'ebony', env: .82, sun: '#fff3dc', power: 2.5, sky: '#e8fbff', bits: ['#ffffff', .3, .4] },
   { name: 'Kenia', bg: '#d9763a', plate: 'oak', groove: 'moss', rim: 'ebony', env: .78, sun: '#ffe2ae', power: 2.7, sky: '#ffd9ae', bits: ['#ffe9a8', .3, .3] },
   { name: 'Indien', bg: '#d9487d', plate: 'birch', groove: 'amber', rim: 'plum', env: .82, sun: '#fff0d4', power: 2.5, sky: '#ffe3ee', bits: ['#ffd23c', .4, -.5] },
-  { name: 'Island', bg: '#5b7f8f', plate: 'stone', groove: 'slate', rim: 'moss', env: .82, sun: '#f1f8ff', power: 2.4, sky: '#d8ecf5', bits: ['#ffffff', .38, .8] }
+  { name: 'Island', bg: '#5b7f8f', plate: 'stone', groove: 'slate', rim: 'moss', env: .82, sun: '#f1f8ff', power: 2.4, sky: '#d8ecf5', bits: ['#ffffff', .38, .8] },
+  { name: 'Griechenland', bg: '#4a97d6', plate: 'birch', groove: 'blue', rim: 'terra', env: .82, sun: '#fff6de', power: 2.7, sky: '#eaf6ff', bits: ['#ffffff', .28, .3] },
+  { name: 'Schottland', bg: '#7f9a5c', plate: 'oak', groove: 'slate', rim: 'plum', env: .8, sun: '#f6f3e2', power: 2.3, sky: '#e2ecd8', bits: ['#d9b8ff', .3, .4] },
+  { name: 'Mexiko', bg: '#2fa79a', plate: 'birch', groove: 'coral', rim: 'amber', env: .8, sun: '#fff0cc', power: 2.7, sky: '#dffaf2', bits: ['#ff7fae', .36, .5] },
+  { name: 'China', bg: '#b5303a', plate: 'ash', groove: 'amber', rim: 'ebony', env: .82, sun: '#fff0d8', power: 2.5, sky: '#ffe0da', bits: ['#ffd23c', .36, -.4] },
+  { name: 'Brasilien', bg: '#43a552', plate: 'birch', groove: 'amber', rim: 'blue', env: .82, sun: '#fff4cf', power: 2.6, sky: '#e6ffe0', bits: ['#ffe14a', .36, .6] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -168,6 +173,18 @@ export function makeKit(renderer) {
     const k = b.userData.m; for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) { const o = new T.Mesh(reif, mat.stahl); o.rotation.set(x, y, 0); o.castShadow = true; k.add(o); }
     for (const a of ['x', 'y', 'z']) for (const s of [-1, 1]) { const o = new T.Mesh(niet, mat.stahl); o.position[a] = s * (BALL + .01); k.add(o); }
   }
+  // Kette zwischen zwei Murmeln: Glieder liegen als Bogen über dem Brett, jede Murmel trägt einen Reif im selben Metall
+  const metall = ['#ffc02e', '#e3ebf3', '#e8824a'].map(c => std({ color: c, roughness: .22, metalness: .75, emissive: c, emissiveIntensity: .12 })), glied = new T.TorusGeometry(.125, .042, 8, 16).scale(1.4, 1, 1), schelle = new T.TorusGeometry(BALL + .035, .07, 10, 32).rotateX(Math.PI / 2);
+  const hilf = new T.Object3D(), GLIEDER = 80;
+  function reifen(b, nr) { const o = new T.Mesh(schelle, metall[(nr - 1) % 3]); o.position.y = .1; o.castShadow = true; b.add(o); b.userData.reif = o; }
+  function chain(nr) { const o = new T.InstancedMesh(glied, metall[(nr - 1) % 3], GLIEDER); o.castShadow = true; o.frustumCulled = false; o.count = 0; return o; }
+  function strecke(o, a, b, k) { // k: 0 gespannt, 0..1 springt auseinander
+    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, r0 = BALL + .12, n = Math.min(GLIEDER, Math.max(2, Math.round((l - 2 * r0) / .28))), w = Math.atan2(-dz, dx);
+    o.count = n; for (let i = 0; i < n; i++) {
+      const q = (r0 + (l - 2 * r0) * (i + .5) / n) / l, z = Math.sin(i * 12.9898) * 43758.5453, u = (z - Math.floor(z) - .5) * 2, bg = Math.sin(q * Math.PI) ** .7 * .62; hilf.position.set(a.x + dx * q - dz / l * (u * k * 1.6 + bg), a.y + (b.y - a.y) * q + .5 + Math.sin(q * Math.PI) * .3 + Math.sin(k * Math.PI) * (.8 + u * .5), a.z + dz * q + dx / l * (u * k * 1.6 + bg));
+      hilf.rotation.set(0, w + u * k * 5, 0); hilf.rotateX((i % 2 ? .35 : 1.25) + k * u * 6); hilf.scale.setScalar(Math.max(.01, 1 - k * k)); hilf.updateMatrix(); o.setMatrixAt(i, hilf.matrix);
+    } o.instanceMatrix.needsUpdate = true;
+  }
   // Goldener Schlüssel, liegt flach über seiner Murmel
   function key() {
     const k = new T.Group(), put = (geo, x, z, rx = 0, rz = 0) => { const o = new T.Mesh(geo, mat.schluessel); o.position.set(x, 0, z); o.rotation.set(rx, 0, rz); o.castShadow = true; k.add(o); };
@@ -214,6 +231,7 @@ export function makeKit(renderer) {
     const rings2 = tr.rings > 1 ? [0, 1] : [0]; for (const k of rings2) g.add(groove(tr, W.groove, k, !!(st.glass || st.rail)));
     // Mittelinsel mit einer Mulde je Farbe
     if (tr.shape === 'acht') for (const s of [-1, 1]) { const o = slab(rr(3.25, 1.0, .49), .16 + H, mat[W.rim], .1); o.position.x = s * 3.92; g.add(o); }
+    else if (tr.shape === 'quadrat' || tr.shape === 'rechteck') { const all = [...st.tubes, ...st.deck.map(a => a || [])].flat().length / 4 + (st.done || 0), h = all > 8 ? 1.4 : .8; const o = slab(rr(h, tr.shape === 'quadrat' ? 5.2 : 6.9, .38), .16 + H, mat[W.rim], .1); o.position.x = QUAD - .68 - .02 - h / 2; g.add(o); }
     else for (const ring of rings2) { const p = []; for (let i = 0; i < 140; i++) { const [x, z] = at(tr, i / 140 * tr.len, -.68, ring); p.push(new T.Vector2(x, -z)); } g.add(slab(new T.Shape(p), .16 + H, mat[W.rim], .1)); }
     g.userData.bowl = (k, all) => { const [x, z] = tr.bowl(k, all); return [x, .23 + H + BALL * .8, z]; };
     // Röhre: dreht sich um ihre Mündung. Gruppe p steht, Gruppe q kippt; in q zählt z von der Mündung nach außen
@@ -336,5 +354,5 @@ export function makeKit(renderer) {
     const next = new T.Mesh(new T.TorusGeometry(.4, .07, 10, 32), new T.MeshBasicMaterial({ color: '#fff3a0' })); next.rotation.x = Math.PI / 2; next.position.y = .27 + H; next.visible = false; g.add(next);
     Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, gewichte, next, sw, jar, rail, magnet }); return g;
   }
-  return { env, mat, marble, panzer, key, look, table, CY, MY };
+  return { env, mat, marble, panzer, reifen, chain, strecke, key, look, table, CY, MY };
 }

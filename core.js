@@ -36,7 +36,34 @@ function doppel(n) {
   const half = L.flatMap(([a, f]) => (a === 180 ? [1] : [1, -1]).map(v => [v > 0 ? 1 - a / 360 : a / 360, Math.cos(f * rad), v * Math.sin(f * rad)])); // v: Seite
   return { rings: 2, path: p => { const a = p * 2 * Math.PI; return [-D + DR * Math.cos(a), -DR * Math.sin(a), 0]; }, tubes: half, bowl: (k, all) => { const v = k % 2 ? 1 : -1, m = v < 0 ? Math.ceil(all / 2) : all >> 1, a = (k >> 1) / m * 2 * Math.PI, r = m > 1 ? Math.min(.58, .5 / Math.sin(Math.PI / Math.max(m, 3)) * .72) : 0; return [v * (D + Math.cos(a) * r), Math.sin(a) * r]; } };
 }
-const SHAPES = { doppel, oval: n => oval(n), bohne: n => oval(n, 1.3), kreis, acht };
+// Herz: Spitze unten im Bild, flache Kerbe oben. Die Kurve wird geglättet, damit die Murmeln keine Ecke fahren.
+// Die Röhren zeigen auf beiden Seiten spiegelbildlich nach unten außen und werden nach ihrem Abstand zueinander verteilt; HERZ: Mitte der Reihe
+const HERZ = { 8: -1.15, 10: -1.2 };
+function herz(n) {
+  const N = 720, h = n / 2, B = 3.05, S = n === 8 ? 5.7 : 6.7, bahn = (P, q) => { const L = [0]; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; L.push(L[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); } let j = 0; return Array.from({ length: q }, (_, i) => { const s = i / q * L.at(-1); while (L[j + 1] < s) j++; const k = (s - L[j]) / (L[j + 1] - L[j]), a = P[j], b = P[(j + 1) % P.length]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }); };
+  let P = bahn(Array.from({ length: N }, (_, i) => { const a = i / N * 2 * Math.PI; return [(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 14.5 * S, B * Math.sin(a) ** 3]; }), N);
+  for (let k = 0; k < GLATT; k++) P = P.map((_, i) => [0, 1].map(c => (P[(i + N - 4) % N][c] + 2 * P[i][c] + P[(i + 4) % N][c]) / 4));
+  const xs = P.map(p => p[0]), mitte = (Math.min(...xs) + Math.max(...xs)) / 2; P = bahn(P.map(([x, z]) => [mitte - x, z]), N);
+  const D = n === 8 ? 1.4 : 1.33, a = 60 * rad, sa = Math.sin(a), ca = Math.cos(a), oben = Math.min(...P.filter(p => Math.abs(p[1]) < .1).map(p => p[0])), unten = Math.max(...P.map(p => p[0]));
+  const links = Array.from({ length: h }, (_, k) => { const w = HERZ[n] + (k - (h - 1) / 2) * D; let b = 0, bd = -99; P.forEach((p, i) => { const d = Math.abs(p[0] * ca + p[1] * sa - w), r = p[0] * sa - p[1] * ca; if (d < .03 && r > bd) { bd = r; b = i; } }); return [b / N, sa, -ca]; });
+  const tubes = [...links.map(([p, x, z]) => [1 - p, x, -z]), ...links.slice().reverse()];
+  const M0 = oben + 1.05, M1 = unten - 1.75; return { path: p => { const f = (p % 1) * N, i = Math.floor(f) % N, k = f - Math.floor(f), q = P[(i + 1) % N]; return [P[i][0] + (q[0] - P[i][0]) * k, P[i][1] + (q[1] - P[i][1]) * k, 0]; }, tubes, bowl: (k, all) => { const d = Math.min(1, (M1 - M0) / Math.max(1, all - 1)); return [(M0 + M1) / 2 + (k - (all - 1) / 2) * d, 0]; } };
+}
+const GLATT = 240;
+// Quadrat (Idee von Volker): drei Reihen Röhren, über der Bahn, im Innern und unter der Bahn. Die inneren hängen an der oberen Kante, darunter liegen die Mulden
+// Das Rechteck ist genauso hoch, aber breiter: gleiche Murmeln, mehr Luft zwischen den Röhren
+export const QUAD = 3.42, BREIT = 4.3;
+function quadrat(n, F = QUAD) { // E halbe Höhe, F halbe Breite
+  const E = QUAD, r = 1.3, g = [2 * (F - r), 2 * (E - r)], b = Math.PI / 2 * r, len = 2 * (g[0] + g[1]) + 4 * b, reihen = { 8: [3, 2, 3], 10: [3, 4, 3], 12: [4, 4, 4] }[n], eng = F > QUAD ? 1.65 : 1.28, weit = F > QUAD ? 2 : 1.6;
+  // Umlauf: untere Kante (x = E), rechte (z = -F), obere (x = -E), linke (z = F), jeweils mit der folgenden Ecke
+  const raw = s => {
+    for (let k = 0; ; k = (k + 1) % 4) { const L = g[k % 2], h = k % 2 ? E : F; if (s >= L + b) { s -= L + b; continue; } const u = Math.min(s, L), w = Math.max(0, s - L) / r, a = h - r - u - Math.sin(w) * r, c = (k % 2 ? F : E) - r + Math.cos(w) * r; return k === 0 ? [c, a] : k === 1 ? [a, -c] : k === 2 ? [-c, -a] : [-a, c]; }
+  };
+  const unten = z => (F - r - z) / len, oben = z => (g[0] + g[1] + 2 * b + z + F - r) / len, lage = m => Array.from({ length: m }, (_, i) => (i - (m - 1) / 2) * (m > 3 ? eng : weit));
+  const tubes = [...lage(reihen[0]).map(z => [oben(z), -1, 0]), ...lage(reihen[1]).map(z => [oben(z), 1, 0]), ...lage(reihen[2]).map(z => [unten(z), 1, 0])];
+  return { path: p => [...raw((p % 1) * len), 0], tubes, bowl: (k, all) => { const zeile = all > 8 ? Math.ceil(all / 2) : all, j = k % zeile, m = k < zeile ? zeile : all - zeile; return [E - .68 - (all > 8 ? k < zeile ? 1.09 : .38 : .6), (j - (m - 1) / 2) * Math.min(F > QUAD ? .95 : .78, (2 * F - 2.2) / Math.max(1, zeile - 1))]; } };
+}
+const SHAPES = { quadrat: n => quadrat(n), rechteck: n => quadrat(n, BREIT), herz, doppel, oval: n => oval(n), bohne: n => oval(n, 1.3), kreis, acht };
 
 const cache = {};
 export function track(shape, n) {
@@ -92,6 +119,7 @@ export function cup(g, i) { const C = g.cups.length / g.tr.rings; return [g.ph +
    m Magnet: Farben, die ihn je einmal aufladen (0 = von Anfang an geladen). Zug n + 3 schaltet ihn scharf, dann holt der Tipp auf eine Röhre alle vier Murmeln ihrer vorderen Farbe,
    x Schlüsselmurmel [Röhre, Platz von unten]: Liegt sie frei, öffnen sich alle Röhren mit v = 99 (abgeschlossener Bereich),
    i Stahlkugeln [[Röhre, Platz von unten], ...]: brauchen auf der Bahn zwei Schalen (nicht beim Doppelring, nicht mit Sammelglas oder Abstellgleis),
+   n Kettenmurmeln [[Röhre, Platz, Röhre, Platz], ...]: je zwei verbundene Murmeln; keine von beiden rollt, bis beide vorn liegen (dann springt die Kette auf),
    y Heimat der Farben beim Doppelring: Farbliste, gerade Stellen gehören zum ersten Ring, ungerade zum zweiten; nur dort wird eine Farbe fertig */
 export const STONE = -1;          // Stein in einer Schale; verschwindet mit einer fertigen Röhre
 export const barred = m => m <= -64 ? -m >> 6 : 0; // gesperrte Schale: Farbe, die sie öffnet
@@ -103,8 +131,10 @@ function belasten(g, i) { const C = g.cups.length, w = -2 - g.heavy.indexOf(id(g
 function entlasten(g, m) { if (schwer(g, m)) { const j = g.cups.indexOf(-2 - g.heavy.indexOf(id(m))); if (j >= 0) g.cups[j] = 0; } }
 const RISE = 5;                   // so weit läuft die Bahn, bis eine verborgene Röhre hochgefahren ist
 export const top = a => a.length ? col(a[a.length - 1]) : 0;
-export function run(a) { // so viele Murmeln rollen beim Kippen heraus: gleiche Farbe, offen, nicht vereist
-  let k = 0; const c = top(a); while (k < a.length) { const m = a[a.length - 1 - k]; if (col(m) !== c || m & ICE || (k && m & HID)) break; k++; } return k;
+// Kettenmurmel: Nummer ihrer Kette (ab 1), solange diese noch hält, sonst 0
+export const kette = (g, m) => { if (!g.chains.length) return 0; const x = id(m), k = g.chains.find(k => k[0] === x || k[1] === x); return k ? k[2] : 0; };
+export function run(a, g) { // so viele Murmeln rollen beim Kippen heraus: gleiche Farbe, offen, nicht vereist
+  let k = 0; const c = top(a); while (k < a.length) { const m = a[a.length - 1 - k]; if (col(m) !== c || m & ICE || (k && m & HID) || g && kette(g, m)) break; k++; } return k;
 }
 const reveal = (g, t, ev) => { const a = g.tubes[t]; for (const j of g.flow[t] ? [a.length - 1, 0] : [a.length - 1]) if (a[j] & HID) { a[j] &= ~HID; ev?.('show', t, a[j]); } }; // Durchlaufröhre: beide Enden sind sichtbar
 // Steine gleichmäßig auf die Schalen verteilen
@@ -117,7 +147,7 @@ function bars(cups, lv, rings) {
 export function make(lv, ph = 0) {
   let n = 0; const N = lv.t.length, z = () => Array(N).fill(0);
   const tr = track(lv.s, N), g = { tr, cross: false, tausch: 0, via: z(), go: Array(tr.rings > 1 ? 2 * lv.c : lv.c).fill(0), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d || tr.rings > 1, dir: 1, veil: (lv.v || z()).slice(), up: z(), oneway: lv.r || z(), twin: lv.z || z(), order: lv.a || [], home: lv.y || [], flap: (lv.f || z()).slice(), spin: lv.u || z(), flow: lv.l || z(), glass: lv.j || 0, jar: [], jout: 0, jwait: 0, jin: [], log: [], rail: lv.p || 0, park: [], pin: [], pout: 0, sig: 0, abs: z(), due: z(), turn: 0, tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), deck: (lv.e || z()).map(a => a ? a.map(c => c + 64 * ++n) : null), load: lv.m || [], mag: (lv.m || []).filter(c => !c).length, arm: 0, lock: Array(N).fill(false), pend: z(), wait: z(), cups: bars(tr.rings > 1 ? [...stones({ c: lv.c, b: Math.ceil((lv.b || 0) / 2) }), ...stones({ c: lv.c, b: (lv.b || 0) >> 1 })] : stones(lv), lv, tr.rings), ph, done: 0, moves: 0 };
-  g.heavy = (lv.i || []).map(([t, j]) => id(g.tubes[t][j])); g.key = lv.x ? id(g.tubes[lv.x[0]][lv.x[1]]) : 0; for (let t = 0; t < N; t++) reveal(g, t); return g;
+  g.heavy = (lv.i || []).map(([t, j]) => id(g.tubes[t][j])); g.chains = (lv.n || []).map(([t, j, u, i], k) => [id(g.tubes[t][j]), id(g.tubes[u][i]), k + 1]); g.key = lv.x ? id(g.tubes[lv.x[0]][lv.x[1]]) : 0; for (let t = 0; t < N; t++) reveal(g, t); return g;
 }
 // Schlüssel: Liegt seine Murmel vorn in einer sichtbaren Röhre oder hat sie ihre Röhre verlassen, geht der Bereich auf
 export const BEREICH = 99;
@@ -125,6 +155,13 @@ function schluessel(g, ev) {
   const t = g.tubes.findIndex(a => a.some(m => id(m) === g.key)); if (t >= 0 && !g.lock[t] && (g.veil[t] || g.pend[t] || id(g.tubes[t].at(-1)) !== g.key)) return;
   g.key = 0; ev?.('key', t, 0); g.veil.forEach((v, k) => { if (v === BEREICH) { g.veil[k] = 0; g.up[k] = RISE * 1.8; ev?.('rise', k, 1); } });
 }
+// Ketten: Liegen beide Murmeln vorn, springt die Kette auf. Vorn heißt: in einer sichtbaren Röhre, davor höchstens Murmeln derselben Farbe.
+// So kann eine passende Murmel, die gerade landet, nichts verdecken, und der Zeitpunkt spielt keine Rolle. Ist eine der beiden schon fertig, geht die Kette auch auf
+function vorn(g, x) { // 0 nein, 1 liegt vorn, 2 nicht mehr im Spiel
+  for (let t = 0; t < g.tr.n; t++) { const a = g.tubes[t], j = a.findIndex(m => id(m) === x); if (j >= 0) return +(!g.veil[t] && a.every((m, i) => i < j || col(m) === col(a[j]) && !(m & (HID | ICE)))); }
+  return g.deck.some(a => a && a.some(m => id(m) === x)) ? 0 : 2;
+}
+function ketten(g, ev) { const auf = g.chains.filter(k => { const a = vorn(g, k[0]), b = vorn(g, k[1]); return a > 1 || b > 1 || a && b; }); if (auf.length) { g.chains = g.chains.filter(k => !auf.includes(k)); auf.forEach(k => ev?.('kette', k[2], k)); } }
 export const copy = g => ({ ...g, deck: g.deck.slice(), tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), veil: g.veil.slice(), up: g.up.slice(), flap: g.flap.slice(), due: g.due.slice(), via: g.via.slice(), go: g.go.slice(), jar: g.jar.slice(), jin: g.jin.slice(), park: g.park.slice(), pin: g.pin.slice(), abs: g.abs.slice(), log: g.log.slice(), cups: g.cups.slice() });
 const there = (g, t) => !g.lock[t] && !g.veil[t] && g.up[t] <= 0; // Röhre ist sichtbar und in Betrieb
 const whole = a => a.length === NEED && a.every(m => col(m) === col(a[0]));
@@ -146,7 +183,7 @@ export const room = (g, r) => { const H = g.cups.length / 2; let k = 0; for (let
 const dest = (g, t) => g.via[t] ? 1 - own(g, t) : own(g, t);
 // Kippen geht nur, wenn der Ring, auf den die Weiche zeigt, Platz hat
 export const blocked = (g, t) => g.tr.rings < 2 ? full(g) : room(g, +g.cross) < 1;
-const tips = (g, t) => there(g, t) && g.flap[t] !== 2 && !waits(g, t) && !g.pend[t] && !g.due[t] && run(g.tubes[t]) > 0 && !(schwer(g, g.tubes[t].at(-1)) && frei(g) < 2);
+const tips = (g, t) => there(g, t) && g.flap[t] !== 2 && !waits(g, t) && !g.pend[t] && !g.due[t] && run(g.tubes[t], g) > 0 && !(schwer(g, g.tubes[t].at(-1)) && frei(g) < 2);
 const pair = (g, t) => g.twin[t] ? [t, g.twin[t] - 1] : [t]; // Zwillinge kippen gemeinsam
 export const canJar = g => g.jar.length > 0 && !g.jout && !g.jin.length && g.cups.some(m => !m); // Glas kippen: so viele Murmeln, wie Schalen frei sind, die ältesten zuerst
 // Abstellgleis: leer lässt sich das Signal jederzeit schalten, besetzt braucht die Rückfahrt eine freie Schale
@@ -161,7 +198,7 @@ export function tap(g, t, ev) {
   if (!canTap(g, t)) return false;
   if (t > g.tr.n + 2) { g.arm = 1 - g.arm; return true; }
   if (g.arm && t < g.tr.n) { pull(g, top(g.tubes[t]), ev); return true; }
-  if (t > g.tr.n + 1) { if (g.park.length) { g.moves++; g.turn++; g.pout = Math.min(g.park.length, g.cups.filter(m => !m).length); g.jwait = TIP * .6; } else g.sig = 1 - g.sig; } else if (t > g.tr.n) { g.moves++; g.turn++; g.jout = Math.min(g.jar.length, g.cups.filter(m => !m).length); g.jwait = TIP * .6; } else if (t === g.tr.n) { if (g.tr.rings > 1) g.cross = !g.cross; else g.dir = -g.dir; } else { g.moves++; g.turn++; for (const i of pair(g, t)) if (tips(g, i)) { g.via[i] = g.tr.rings > 1 ? +(own(g, i) !== +g.cross) : 0; g.pend[i] = run(g.tubes[i]); if (g.sig) { g.abs[i] = 1; g.sig = 0; } g.wait[i] = TIP; g.due[i] = g.spin[i]; } } return true;
+  if (t > g.tr.n + 1) { if (g.park.length) { g.moves++; g.turn++; g.pout = Math.min(g.park.length, g.cups.filter(m => !m).length); g.jwait = TIP * .6; } else g.sig = 1 - g.sig; } else if (t > g.tr.n) { g.moves++; g.turn++; g.jout = Math.min(g.jar.length, g.cups.filter(m => !m).length); g.jwait = TIP * .6; } else if (t === g.tr.n) { if (g.tr.rings > 1) g.cross = !g.cross; else g.dir = -g.dir; } else { g.moves++; g.turn++; for (const i of pair(g, t)) if (tips(g, i)) { g.via[i] = g.tr.rings > 1 ? +(own(g, i) !== +g.cross) : 0; g.pend[i] = run(g.tubes[i], g); if (g.sig) { g.abs[i] = 1; g.sig = 0; } g.wait[i] = TIP; g.due[i] = g.spin[i]; } } return true;
 }
 // Magnet: alle vier Murmeln einer Farbe von überall her holen, auch aus Eis, unter Klappen und aus unteren Röhren; die Farbe ist damit fertig
 function pull(g, c, ev) {
@@ -264,6 +301,7 @@ export function step(g, ds, ev) {
   if (g.turn && calm(g)) { if (g.turn & 1 && g.flap.some(Boolean)) { g.flap = g.flap.map(f => f && 3 - f); ev?.('flap', 0, 0); }
     g.turn = 0; for (let t = 0; t < n; t++) if (g.due[t]) { g.due[t] = 0; if (!g.lock[t] && g.tubes[t].length > 1) { g.tubes[t].reverse(); g.up[t] = RISE; ev?.('turn', t, 0); reveal(g, t, ev); } } // Drehröhren drehen sich um
   } else if (wants(g) && calm(g)) g.jin = g.log.filter(x => g.cups.some(m => m > 0 && id(m) === x)).slice(0, g.glass - g.jar.length); // was am längsten kreist, zuerst
+  if (g.chains.length) ketten(g, ev);
 }
 // Kommt eine Murmel aus Schale i an Röhre t vorbei?
 const meets = (g, i, t) => g.tr.rings < 2 || (i < g.cups.length / 2) === !g.tr.tubes[t].ring;
@@ -280,7 +318,7 @@ const stuck = g => !won(g) && settled(g) && !(g.mag > 0 && g.tubes.some((a, t) =
 const turned = g => { const h = copy(g); h.cross = !h.cross; return h; };
 export const lost = g => stuck(g) && (g.tr.rings < 2 || stuck(turned(g)));
 // Sackgasse: Sind von hier aus nur noch wenige Stellungen erreichbar und keine davon ist gewonnen? Arbeitet in kleinen Schritten (yield), Ergebnis true oder false
-const bild = g => [g.dir, +g.cross, g.mag, g.arm, g.sig, g.flap.join(''), g.veil.join(), g.deck.map(a => a ? 1 : 0).join(''), g.tubes.map((a, t) => g.lock[t] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0)).join()).join('|'), g.cups.map((m, i) => m > 0 ? (g.tr.rings > 1 && i >= g.cups.length / 2 ? 100 : 0) + col(m) + (schwer(g, m) ? 64 : 0) : 0).sort().join(), g.jar.map(col).join(), g.park.map(col).join()].join('/');
+const bild = g => [g.dir, +g.cross, g.mag, g.arm, g.sig, g.flap.join(''), g.veil.join(), g.deck.map(a => a ? 1 : 0).join(''), g.tubes.map((a, t) => g.lock[t] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0) + 128 * kette(g, m)).join()).join('|'), g.cups.map((m, i) => m > 0 ? (g.tr.rings > 1 && i >= g.cups.length / 2 ? 100 : 0) + col(m) + (schwer(g, m) ? 64 : 0) : 0).sort().join(), g.jar.map(col).join(), g.park.map(col).join()].join('/');
 export function* sackgasse(g0, max = 60) {
   const seen = new Set([bild(g0)]), todo = [g0]; while (todo.length) {
     const g = todo.pop(); for (let t = 0; t <= g.tr.n + 3; t++) if (canTap(g, t)) {
