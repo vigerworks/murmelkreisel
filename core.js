@@ -119,7 +119,7 @@ export function cup(g, i) { const C = g.cups.length / g.tr.rings; return [g.ph +
    m Magnet: Farben, die ihn je einmal aufladen (0 = von Anfang an geladen). Zug n + 3 schaltet ihn scharf, dann holt der Tipp auf eine Röhre alle vier Murmeln ihrer vorderen Farbe,
    x Schlüsselmurmel [Röhre, Platz von unten]: Liegt sie frei, öffnen sich alle Röhren mit v = 99 (abgeschlossener Bereich),
    i Stahlkugeln [[Röhre, Platz von unten], ...]: brauchen auf der Bahn zwei Schalen (nicht beim Doppelring, nicht mit Sammelglas oder Abstellgleis),
-   n Kettenmurmeln [[Röhre, Platz, Röhre, Platz], ...]: je zwei verbundene Murmeln; keine von beiden rollt, bis beide vorn liegen (dann springt die Kette auf),
+   n Kettenmurmeln [[Röhre, Platz, Röhre, Platz], ...]: je zwei verbundene Murmeln; keine von beiden rollt und auf keine rollt etwas, bis beide ganz vorn liegen (dann springt die Kette auf),
    y Heimat der Farben beim Doppelring: Farbliste, gerade Stellen gehören zum ersten Ring, ungerade zum zweiten; nur dort wird eine Farbe fertig */
 export const STONE = -1;          // Stein in einer Schale; verschwindet mit einer fertigen Röhre
 export const barred = m => m <= -64 ? -m >> 6 : 0; // gesperrte Schale: Farbe, die sie öffnet
@@ -155,10 +155,10 @@ function schluessel(g, ev) {
   const t = g.tubes.findIndex(a => a.some(m => id(m) === g.key)); if (t >= 0 && !g.lock[t] && (g.veil[t] || g.pend[t] || id(g.tubes[t].at(-1)) !== g.key)) return;
   g.key = 0; ev?.('key', t, 0); g.veil.forEach((v, k) => { if (v === BEREICH) { g.veil[k] = 0; g.up[k] = RISE * 1.8; ev?.('rise', k, 1); } });
 }
-// Ketten: Liegen beide Murmeln vorn, springt die Kette auf. Vorn heißt: in einer sichtbaren Röhre, davor höchstens Murmeln derselben Farbe.
-// So kann eine passende Murmel, die gerade landet, nichts verdecken, und der Zeitpunkt spielt keine Rolle. Ist eine der beiden schon fertig, geht die Kette auch auf
+// Ketten: Liegen beide Murmeln ganz vorn in sichtbaren Röhren, springt die Kette auf. Auf eine Kettenmurmel rollt nichts, solange die Kette hält (takes);
+// einmal freigelegt bleibt sie also vorn, und der Zeitpunkt spielt keine Rolle. Ist eine der beiden schon fertig, geht die Kette auch auf
 function vorn(g, x) { // 0 nein, 1 liegt vorn, 2 nicht mehr im Spiel
-  for (let t = 0; t < g.tr.n; t++) { const a = g.tubes[t], j = a.findIndex(m => id(m) === x); if (j >= 0) return +(!g.veil[t] && a.every((m, i) => i < j || col(m) === col(a[j]) && !(m & (HID | ICE)))); }
+  for (let t = 0; t < g.tr.n; t++) { const a = g.tubes[t], j = a.findIndex(m => id(m) === x); if (j >= 0) return +(!g.veil[t] && j === a.length - 1); }
   return g.deck.some(a => a && a.some(m => id(m) === x)) ? 0 : 2;
 }
 function ketten(g, ev) { const auf = g.chains.filter(k => { const a = vorn(g, k[0]), b = vorn(g, k[1]); return a > 1 || b > 1 || a && b; }); if (auf.length) { g.chains = g.chains.filter(k => !auf.includes(k)); auf.forEach(k => ev?.('kette', k[2], k)); } }
@@ -167,7 +167,8 @@ const there = (g, t) => !g.lock[t] && !g.veil[t] && g.up[t] <= 0; // Röhre ist 
 const whole = a => a.length === NEED && a.every(m => col(m) === col(a[0]));
 export const atHome = (g, t, c) => !g.home.length || g.home.indexOf(c) % 2 === (g.tr.tubes[t].ring ? 1 : 0);
 export const waits = (g, t) => !g.lock[t] && whole(g.tubes[t]) && atHome(g, t, top(g.tubes[t])); // vollständig, aber die Farbe ist noch nicht dran
-const takes = (g, t, c) => there(g, t) && g.flap[t] !== 2 && !g.oneway[t] && !g.pend[t] && g.tubes[t].length < g.cap[t] && (!g.only[t] || g.only[t] === c);
+const angekettet = (g, t) => g.chains.length > 0 && !g.flow[t] && g.tubes[t].length > 0 && kette(g, g.tubes[t].at(-1)) > 0;
+const takes = (g, t, c) => there(g, t) && !angekettet(g, t) && g.flap[t] !== 2 && !g.oneway[t] && !g.pend[t] && g.tubes[t].length < g.cap[t] && (!g.only[t] || g.only[t] === c);
 // Passt genau: gleiche Farbe liegt oben, oder leere Röhre mit Farbschloss in dieser Farbe
 const match = (g, t, c) => takes(g, t, c) && (g.tubes[t].length ? (g.flow[t] ? col(g.tubes[t][0]) : top(g.tubes[t])) === c : g.only[t] === c);
 // Reihenfolge der Ziele: genau passende Röhre, dann leere mit mindestens 4 Plätzen, zuletzt leere mit 3

@@ -110,7 +110,7 @@ export function random(p) {
     const stahl = []; if (p.steel) { for (const [i, j] of pos(j => j > 0)) if (stahl.length < p.steel && !(t[i][j] & (HID | ICE)) && !stahl.some(([a, b]) => a === i || (t[a][b] & 15) === t[i][j])) stahl.push([i, j]); if (stahl.length < p.steel) continue; }
     // Kettenmurmeln: offen sichtbar, je Röhre höchstens eine; die erste sperrt meist gleich ihre Röhre, die zweite liegt unter fremden Farben
     const glied = []; if (p.kette) {
-      const belegt = new Set(stahl.map(a => a[0])), vorne = (i, j) => t[i].slice(j).every(m => (m & 15) === (t[i][j] & 15)), da = pos(() => true).filter(([i, j]) => !v[i] && !(t[i][j] & (HID | ICE)) && !belegt.has(i));
+      const belegt = new Set(stahl.map(a => a[0])), vorne = (i, j) => j === t[i].length - 1, da = pos(() => true).filter(([i, j]) => !v[i] && !(t[i][j] & (HID | ICE)) && !belegt.has(i));
       for (let q = 0; q < p.kette; q++) { const nah = Math.random() < .7, a = da.find(([i, j]) => !belegt.has(i) && (!nah || vorne(i, j))); if (!a) break; belegt.add(a[0]); const b = da.find(([i, j]) => !belegt.has(i) && !vorne(i, j)); if (!b) break; belegt.add(b[0]); glied.push([...a, ...b]); }
       if (glied.length < p.kette) continue;
     }

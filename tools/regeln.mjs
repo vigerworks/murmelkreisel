@@ -62,8 +62,9 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   for (let w = 0; w < 40; w += 3) { g = make({ s: 'oval', c: 3, i: [[0, 1], [2, 1]], t: [[1, 2, 2], [3, 4], [5, 6], [3], [3], [4, 5]] }, ph); for (const t of [0, 2, 1, 5, 0]) { tap(g, t); for (let i = 0; i < w; i++) step(g, DS); } let q = 0; while (!settled(g) && q++ < 6000) step(g, DS); assert.ok(q < 6000, 'Stahlkugel hängt'); assert.equal(g.cups.filter(m => m < 0).length, g.cups.filter(m => m > 0 && g.heavy.includes(m >> 6)).length); }
   // Kettenmurmeln: Röhre gesperrt, bis beide vorn liegen; dann ist die Kette für immer offen
   g = make({ s: 'oval', c: 4, n: [[0, 1, 1, 0]], t: [[1, 2], [3, 4], [5, 4], [6, 1], [7], [8]] }, ph); assert.equal(canTap(g, 0), false, 'Kette hält'); tap(g, 1); rest(g); assert.equal(colors(g.tubes[2]), '544'); assert.equal(g.chains.length, 0); assert.equal(canTap(g, 0), true); assert.equal(canTap(g, 1), true);
-  // Gleiche Farbe davor verdeckt nicht: 0 liegt mit [2 Kette, 2] schon vorn, nur die freie rollt
-  g = make({ s: 'oval', c: 4, n: [[0, 0, 1, 0]], t: [[2, 2], [3, 4], [5, 4], [6, 2], [7], [8]] }, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[0]), '2'); assert.equal(g.chains.length, 1); assert.equal(canTap(g, 0), false); tap(g, 1); rest(g); assert.equal(g.chains.length, 0);
+  // Gleiche Farbe davor verdeckt sie (Volker, Level 552): Die Kette hält, bis beide ganz vorn liegen. Auf eine Kettenmurmel rollt nichts
+  g = make({ s: 'oval', c: 4, n: [[0, 0, 1, 0]], t: [[2, 2], [3, 4], [5, 4], [6], [7], []] }, ph); tap(g, 1); rest(g); assert.equal(colors(g.tubes[1]), '3'); assert.equal(g.chains.length, 1, 'Ende noch verdeckt'); tap(g, 0); rest(g); assert.equal(g.chains.length, 0); assert.equal(colors(g.tubes[0]), '22', 'nach dem Aufspringen rollt sie zurück');
+  g = make({ s: 'oval', c: 4, n: [[0, 0, 1, 0]], t: [[2], [3, 4], [5, 2], [6], [7], [8]] }, ph); tap(g, 2); rest(g); assert.equal(colors(g.tubes[0]), '2', 'nichts rollt auf die Kette'); assert.equal(g.chains.length, 1);
   // Der Magnet holt eine der beiden: Die andere ist sofort frei
   g = make({ s: 'oval', c: 4, m: [0], n: [[0, 1, 1, 0]], t: [[1, 2], [3, 4], [5, 2], [6, 2], [7, 2], [8]] }, ph); tap(g, 9); tap(g, 2); rest(g); assert.equal(g.done, 1); assert.equal(g.chains.length, 0);
   // Wird eine Farbe samt Kettenmurmel fertig, geht die Kette auch auf
