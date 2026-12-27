@@ -1,6 +1,6 @@
 // Regeltests an kleinen, von Hand gebauten Brettern
 import assert from 'node:assert/strict';
-import { make, tap, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
+import { frei, make, tap, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
 const go = (lv, taps, ph = 0) => { const g = make({ s: 'oval', c: 5, ...lv }, ph); for (const t of taps) { assert.ok(tap(g, t), 'Zug ' + t); rest(g); } return g; }, colors = a => a.map(col).join('');
 for (let ph = 0; ph < 20; ph += 1.7) {
   let g = go({ t: [[1, 2], [], [], [3, 2], [], [1]] }, [0], ph); assert.equal(colors(g.tubes[3]), '322', 'passende vor leerer Röhre');
@@ -50,6 +50,16 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   // Schlüsselmurmel: Liegt sie frei, geht der abgeschlossene Bereich auf, vorher nicht; holt sie der Magnet, geht er auch auf
   { const lv = { s: 'oval', c: 5, v: [0, 0, 0, 99, 99, 0], x: [0, 0], t: [[1, 4, 2], [2], [4], [3, 1], [1, 3], []] }; g = make(lv, ph); assert.equal(canTap(g, 3), false); tap(g, 0); rest(g); assert.equal(g.veil[3], 99); tap(g, 0); rest(g); assert.equal(g.key, 0); assert.deepEqual(g.veil.filter(Boolean), []); assert.equal(canTap(g, 3), true); assert.equal(colors(g.tubes[0]), '1');
     g = make({ ...lv, m: [0], t: [[1, 4, 2], [2, 1], [4], [3, 1], [1, 3], []] }, ph); tap(g, 9); assert.ok(tap(g, 1)); rest(g); assert.equal(g.key, 0); assert.deepEqual(g.veil.filter(Boolean), []); }
+  // Stahlkugel: belegt zwei Schalen, kippt nicht bei nur einer freien, und gibt beide wieder frei
+  g = make({ s: 'oval', c: 3, i: [[0, 1]], t: [[1, 2], [3, 8], [4], [5], [6], [7]] }, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(frei(g), 1); assert.equal(g.cups.filter(m => m > 0).length, 1); assert.equal(canTap(g, 1), true); tap(g, 1); rest(g); assert.equal(frei(g), 0);
+  g = make({ s: 'oval', c: 2, i: [[0, 1]], t: [[1, 2], [3, 8], [4], [5], [6], [7]] }, ph); tap(g, 1); rest(g); assert.equal(canTap(g, 0), false, 'nur eine Schale frei');
+  g = make({ s: 'oval', c: 2, i: [[0, 1]], t: [[1, 2], [3], [4, 2], [5], [6], [7]] }, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(colors(g.tubes[2]), '422'); assert.equal(frei(g), 2);
+  // Mitten in der Gruppe wartet sie, bis die Murmeln vor ihr gelandet sind; passt nichts, bleibt sie in der Röhre
+  g = make({ s: 'oval', c: 2, i: [[0, 1]], t: [[1, 2, 2], [3], [4, 2], [5], [6], [7]] }, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[2]), '4222'); assert.equal(frei(g), 2);
+  g = make({ s: 'oval', c: 2, i: [[0, 1]], t: [[1, 2, 2], [3], [4], [5], [6], [7]] }, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[0]), '122'); assert.equal(frei(g), 2); // die erste rollt zurück
+  // Holt der Magnet sie von der Bahn, sind beide Schalen frei; hastiges Tippen lässt nichts hängen
+  g = make({ s: 'oval', c: 3, m: [0], i: [[0, 1]], t: [[1, 2], [3, 2], [4, 2], [5, 2], [6], [7]], r: [0, 1, 1, 1, 0, 0] }, ph); tap(g, 0); rest(g); assert.equal(frei(g), 1); tap(g, 9); assert.ok(tap(g, 1)); rest(g); assert.equal(frei(g), 3); assert.equal(g.done, 1);
+  for (let w = 0; w < 40; w += 3) { g = make({ s: 'oval', c: 3, i: [[0, 1], [2, 1]], t: [[1, 2, 2], [3, 4], [5, 6], [3], [3], [4, 5]] }, ph); for (const t of [0, 2, 1, 5, 0]) { tap(g, t); for (let i = 0; i < w; i++) step(g, DS); } let q = 0; while (!settled(g) && q++ < 6000) step(g, DS); assert.ok(q < 6000, 'Stahlkugel hängt'); assert.equal(g.cups.filter(m => m < 0).length, g.cups.filter(m => m > 0 && g.heavy.includes(m >> 6)).length); }
   // Doppelring: Die Weiche zeigt anfangs auf den ersten Ring (Röhren 0-3), umgestellt auf den zweiten (4-7)
   const dl = { s: 'doppel', c: 3, t: [[1, 2], [3, 1], [3, 1], [], [2], [3, 2], [1], []] };
   g = make(dl, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[3]), '2');

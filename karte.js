@@ -77,7 +77,7 @@ export function karte(orte, bei) {
     baender += `<div class="land" style="top:${t}px;height:${(i ? y(i - 1) - STEP / 2 + 34 : H) - t}px;color:${o.bg};z-index:${orte.length - i}">${i === orte.length - 1 ? '' : `<svg viewBox="0 0 400 40" preserveAspectRatio="none"><path d="${['M0 40V18C60-6 120 4 190 20S330 34 400 10V40z', 'M0 40V10C80 34 140 26 210 12S340 0 400 22V40z', 'M0 40V24C50 6 90 4 150 18S250 34 300 16 370 6 400 14V40z'][i % 3]}" fill="currentColor"/></svg>`}</div>`;
     const voll = o.gut === o.alle, k = `${o.gut} von ${o.alle}`;
     orteH += `<button class="ort${voll ? ' voll' : ''}${o.offen ? '' : ' dicht'}${o.hier ? ' hier' : ''}" data-w="${i}" style="left:${weg(i).toFixed(2)}%;top:${y(i)}px" aria-label="${o.name}, ${o.offen ? k + ' gelöst' : 'noch gesperrt'}${voll ? ', Andenken: ' + ANDENKEN[i]?.[0] : ''}"><span class="mund">${bild(i, 54)}${o.offen ? '' : schloss}</span><span class="tafel">${o.name}${voll ? '' : `<small>${o.gut}/${o.alle}</small>`}</span></button>`;
-    if (i === bei) orteH += `<div class="tor" style="top:${y(i) + STEP / 2 + 4}px">Hier beginnt die Weltreise</div>`;
+    if (i === bei) orteH += `<div class="tor" style="top:${y(i) + STEP / 2 + 9}px">Hier beginnt die Weltreise</div>`;
   });
   return { fertig, jetzt, y, html: `<div class="gelaende" style="height:${H}px">${baender}<div class="spalte"><svg class="weg" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${linie(0, orte.length - .1)}"/><path class="b" d="${linie(0, orte.length - .1)}"/><path class="c" d="${linie(0, Math.max(.1, bis))}"/></svg><div class="tor" style="top:52px">Die Reise geht weiter …</div>${orteH}</div></div>` };
 }

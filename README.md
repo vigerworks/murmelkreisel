@@ -27,7 +27,9 @@
 - Doppeldecker (goldene Leisten): Ist die obere Röhre leer gekippt oder fertig, fliegt sie weg und die untere kommt mit neuen Murmeln hoch
 - Magnet: Lädt sich auf, sobald eine bestimmte Farbe fertig ist, oder ist von Anfang an geladen. Antippen, dann eine Röhre wählen: Alle vier Murmeln ihrer vordersten Farbe fliegen von überall her zu ihm und sind fertig
 - Schlüsselmurmel: Liegt die Murmel mit dem goldenen Schlüssel frei, fliegt er los und öffnet einen abgeschlossenen Bereich aus zwei oder drei Röhren
-- 500 Level in 50 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine, Schatzinsel, Galaxie, Wolkenkratzer, Regenbogen, Goldener Palast
+- Stahlkugel (Murmel im Stahlkorb, ab Level 501): braucht auf der Bahn zwei Schalen. In der zweiten liegt ihr Gegengewicht, bis sie die Bahn verlässt. Ist nur eine Schale frei, bleibt sie in ihrer Röhre
+- Weltkarte: Ein Weg führt durch alle Welten, für jedes geschaffte Kapitel gibt es ein Andenken
+- 550 Level in 55 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine, Schatzinsel, Galaxie, Wolkenkratzer, Regenbogen, Goldener Palast, dann die Weltreise mit Ägypten, Venedig, Kenia, Indien, Island
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
@@ -51,7 +53,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 500 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 550 Level mit geprüfter Lösung (erzeugt) |
 | `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `karte.js` | Weltkarte mit Stationen und Andenken |
@@ -60,7 +62,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | `sw.js` | Offline-Speicher, erzeugt mit `tools/sw.mjs` |
 | `sound.js` | Klänge, live erzeugt |
 | `three.module.min.js` | three.js r186 (MIT), gekürzt mit `tools/three.sh` |
-| `tools/solver.mjs` | Löser, Zeitprüfung, Schwierigkeitsmaß |
+| `tools/solver.mjs` | Löser, Zeitprüfung, Schwierigkeitsmaße (`mensch`: Testspieler ohne langes Vorausrechnen, ab Level 501 maßgeblich) |
 | `tools/gen.mjs` | Levelgenerator: `npm run levels` ergänzt fehlende Level, einzelne neu mit `npm run levels -- 7 12` |
 | `tools/pruefen.mjs` | Prüfung aller Level: `npm test` |
 | `tools/regeln.mjs` | Regeltests, laufen bei `npm test` mit |

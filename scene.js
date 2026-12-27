@@ -1,6 +1,6 @@
 // 3D-Bausteine: Holz, Glas, Murmeln (aus Marble Attaq), Bahn und Röhren.
 import * as T from './three.module.min.js';
-import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR, BEREICH } from './core.js';
+import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR, BEREICH, id } from './core.js';
 export { T };
 
 export const BALL = .44;
@@ -58,7 +58,13 @@ export const WORLDS = [
   { name: 'Galaxie', bg: '#231a4e', plate: 'slate', groove: 'blue', rim: 'plum', env: .76, sun: '#f0eaff', power: 2.3, sky: '#b7a6ff', bits: ['#ffffff', .26, .08] },
   { name: 'Wolkenkratzer', bg: '#8fb1cc', plate: 'ash', groove: 'slate', rim: 'coral', env: .84, sun: '#ffffff', power: 2.5, sky: '#f2f8ff', bits: ['#ffffff', .3, .3] },
   { name: 'Regenbogen', bg: '#f6c9de', plate: 'birch', groove: 'moss', rim: 'pink', env: .84, sun: '#fffbe8', power: 2.5, sky: '#fff4fb', bits: ['#ffffff', .38, -.4] },
-  { name: 'Goldener Palast', bg: '#7a1f3a', plate: 'cherry', groove: 'ebony', rim: 'amber', env: .8, sun: '#ffe2a0', power: 2.7, sky: '#ffc58a', bits: ['#ffd75a', .36, .5] }
+  { name: 'Goldener Palast', bg: '#7a1f3a', plate: 'cherry', groove: 'ebony', rim: 'amber', env: .8, sun: '#ffe2a0', power: 2.7, sky: '#ffc58a', bits: ['#ffd75a', .36, .5] },
+  // Weltreise
+  { name: 'Ägypten', bg: '#e9b65a', plate: 'birch', groove: 'terra', rim: 'blue', env: .8, sun: '#fff1c4', power: 2.8, sky: '#fff0cc', bits: ['#fff3c9', .26, .2] },
+  { name: 'Venedig', bg: '#5fa9b5', plate: 'ash', groove: 'coral', rim: 'ebony', env: .82, sun: '#fff3dc', power: 2.5, sky: '#e8fbff', bits: ['#ffffff', .3, .4] },
+  { name: 'Kenia', bg: '#d9763a', plate: 'oak', groove: 'moss', rim: 'ebony', env: .78, sun: '#ffe2ae', power: 2.7, sky: '#ffd9ae', bits: ['#ffe9a8', .3, .3] },
+  { name: 'Indien', bg: '#d9487d', plate: 'birch', groove: 'amber', rim: 'plum', env: .82, sun: '#fff0d4', power: 2.5, sky: '#ffe3ee', bits: ['#ffd23c', .4, -.5] },
+  { name: 'Island', bg: '#5b7f8f', plate: 'stone', groove: 'slate', rim: 'moss', env: .82, sun: '#f1f8ff', power: 2.4, sky: '#d8ecf5', bits: ['#ffffff', .38, .8] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -111,7 +117,7 @@ export function makeKit(renderer) {
     go: std({ color: '#1fb458', roughness: .4 }), gold: std({ color: '#ffc815', roughness: .3, metalness: .25 }), sign: std({ color: '#d5121e', roughness: .5 }), white: std({ color: '#ffffff', roughness: .6 }),
     bed: std({ map: woodTex('#8d6a4e', '#64452e', '#ab8767'), roughness: .8 }),
     brass: std({ color: '#d9a441', roughness: .3, metalness: .6 }),
-    dark: std({ color: '#3a1f12', roughness: .8 }), steel: std({ color: '#cfd3d6', roughness: .25, metalness: .9 }),
+    dark: std({ color: '#3a1f12', roughness: .8 }), stahl: std({ color: '#8d98a4', roughness: .26, metalness: .8 }), steel: std({ color: '#cfd3d6', roughness: .25, metalness: .9 }),
     ice: new T.MeshStandardMaterial({ map: iceTex(), roughness: .25, transparent: true, depthWrite: false, emissive: '#7fd0ff', emissiveIntensity: .05 })
   };
   const swirl = (a, b, c) => tex(canvas(256, 128, (g, w, h) => {
@@ -155,6 +161,12 @@ export function makeKit(renderer) {
     g.add(m, s); g.userData = { f, m, s, hidden: !!(v & HID), ice: null };
     if (v & ICE) { const i = new T.Mesh(iceG, mat.ice); i.renderOrder = 2; g.add(i); g.userData.ice = i; }
     look(g, symbols); return g;
+  }
+  // Stahlkugel: Drei dicke Stahlreifen um die Glasmurmel, aus jeder Lage zu erkennen; sie rollen mit
+  const reif = new T.TorusGeometry(BALL - .005, .068, 10, 36), niet = new T.SphereGeometry(.115, 12, 10);
+  function panzer(b) {
+    const k = b.userData.m; for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) { const o = new T.Mesh(reif, mat.stahl); o.rotation.set(x, y, 0); o.castShadow = true; k.add(o); }
+    for (const a of ['x', 'y', 'z']) for (const s of [-1, 1]) { const o = new T.Mesh(niet, mat.stahl); o.position[a] = s * (BALL + .01); k.add(o); }
   }
   // Goldener Schlüssel, liegt flach über seiner Murmel
   function key() {
@@ -304,6 +316,9 @@ export function makeKit(renderer) {
     const lids = st.cups.map(m => { const c = barred(m); if (!c) return null; const q = new T.Group(), put = (geo, mt, y) => { const o = new T.Mesh(geo, mt); o.position.y = y; o.castShadow = true; q.add(o); return o; };
       put(new T.CylinderGeometry(.5, .54, .2, 28), mat.steel, 0); put(new T.CylinderGeometry(.4, .4, .1, 28), disc(c, .45), .1); const lock = new T.Group(); lock.position.y = .17; q.add(lock); q.userData.lock = lock;
       const k = new T.Mesh(new T.BoxGeometry(.3, .04, .22), c === 9 ? mat.white : mat.dark), b = new T.Mesh(new T.TorusGeometry(.1, .032, 8, 16, Math.PI), k.material); k.position.z = .06; b.rotation.x = -Math.PI / 2; b.position.z = -.05; lock.add(k, b); g.add(q); return q; });
+    // Gegengewichte der Stahlkugeln: liegen in der zweiten Schale, der Kern zeigt die Farbe der Kugel
+    const alle = st.tubes.flat().concat(st.cups.filter(m => m > 0)), gewichte = st.heavy.map(h => { const m = alle.find(x => id(x) === h); if (!m) return null; const q = new T.Group(), put = (geo, mt, y) => { const o = new T.Mesh(geo, mt); o.position.y = y; o.castShadow = true; q.add(o); };
+      put(new T.CylinderGeometry(.4, .46, .34, 28), mat.stahl, 0); put(new T.TorusGeometry(.36, .06, 10, 28).rotateX(Math.PI / 2), mat.stahl, .18); put(new T.CylinderGeometry(.27, .27, .08, 28), disc(m & 15, .4), .18); q.visible = false; g.add(q); return q; });
     const ringG = new T.TorusGeometry(.33, .06, 10, 28), rings = Array.from({ length: st.cups.length }, () => { const q = new T.Mesh(ringG, mat.brass); q.rotation.x = Math.PI / 2; q.position.y = .2 + H; q.castShadow = true; g.add(q); return q; });
     // Pfeile in der Rinne zeigen die Rollrichtung
     const num = Math.round(tr.len / 2.6), chevs = [];
@@ -319,7 +334,7 @@ export function makeKit(renderer) {
       if (c && symbols) { const p = new T.Group(), s = new T.Sprite(sym[c]); s.scale.setScalar(.5); p.position.copy(d.position); p.add(s); g.add(p); } };
     // Leuchtender Ring zeigt die Farbe, die als nächste fertig werden muss
     const next = new T.Mesh(new T.TorusGeometry(.4, .07, 10, 32), new T.MeshBasicMaterial({ color: '#fff3a0' })); next.rotation.x = Math.PI / 2; next.position.y = .27 + H; next.visible = false; g.add(next);
-    Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, next, sw, jar, rail, magnet }); return g;
+    Object.assign(g.userData, { tr, hu: hu + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, gewichte, next, sw, jar, rail, magnet }); return g;
   }
-  return { env, mat, marble, key, look, table, CY, MY };
+  return { env, mat, marble, panzer, key, look, table, CY, MY };
 }
