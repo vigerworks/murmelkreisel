@@ -3,6 +3,7 @@ import { T, makeKit, BALL, WORLDS, NAMES, COLORS, PLAIN } from './scene.js';
 import { DS, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, barred, STONE, ICE } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
+import { karte, bild, ANDENKEN } from './karte.js';
 import * as snd from './sound.js';
 import * as app from './app.js';
 
@@ -263,8 +264,10 @@ function feuerwerk() {
 }
 function finish() {
   if (won(g)) {
-    over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec && n <= LEVELS.length) save.best[n] = g.moves; if (n <= LEVELS.length) save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length, probe = n > LEVELS.length; if (last) feuerwerk();
-    card(`<h2>${last ? `Alle ${LEVELS.length} Level geschafft!` : probe || n % 10 ? 'Geschafft!' : 'Kapitel ' + WORLDS[ALL[n - 1].w].name + ' geschafft!'}</h2>${last ? `<p>Du hast den Goldenen Palast erobert und jede Murmel an ihren Platz gebracht. Respekt!</p>` : ''}<p>${g.moves} Züge${probe ? '' : rec ? (b ? ', neuer Bestwert!' : '') : `, dein Bestwert ist ${b}`}.</p><div class="row"><button class="alt" data-a="again">Nochmal</button><button class="go" data-a="next">${last ? PROBE.length ? 'Neues testen' : 'Von vorn' : 'Weiter'}</button></div>`, a => start(a === 'again' ? n : last && !PROBE.length ? 1 : n === ALL.length ? LEVELS.length + 1 : n + 1));
+    over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec && n <= LEVELS.length) save.best[n] = g.moves; if (n <= LEVELS.length) save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length, probe = n > LEVELS.length, k = !probe && (n % 10 === 0 || last) ? (n - 1) / 10 | 0 : -1; if (last || n === 500) feuerwerk();
+    // Kapitelende: das Andenken der Welt überreichen
+    const titel = last ? `Alle ${LEVELS.length} Level geschafft!` : k < 0 ? 'Geschafft!' : kapitel(k).name + ' geschafft!', text = n === 500 ? '<p>Du hast den Goldenen Palast erobert und jede Murmel an ihren Platz gebracht. Respekt! Jetzt wartet die Weltreise auf dich.</p>' : last ? '<p>Du bist am Ende des Weges angekommen. Die Reise geht bald weiter.</p>' : '';
+    card(`${k < 0 ? `<h2>${titel}</h2>` : `<div class="kopf voll"><span class="mund">${bild(k, 54)}</span><div><h2>${titel}</h2><p>Dein Andenken: ${ANDENKEN[k][0]}</p></div></div>`}${text}<p>${g.moves} Züge${probe ? '.' : rec ? (b ? ', neuer Bestwert!' : '.') : `, dein Bestwert ist ${b}.`}</p><div class="row"><button class="alt" data-a="again">Nochmal</button>${k < 0 ? '' : `<button class="${last ? 'go' : 'alt'}" data-a="karte">Weltkarte</button>`}${last ? '' : '<button class="go" data-a="next">Weiter</button>'}</div>`, a => { start(a === 'again' || last ? n : n === ALL.length ? LEVELS.length + 1 : n + 1); if (a === 'karte') atlas(); });
   } else {
     over = true; snd.nope();
     card(`<h2>${g.tr.rings < 2 && full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? g.tr.rings > 1 ? 'Beide Ringe sind voll, auch die Weiche hilft nicht mehr.' : 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? start(save.lvl) : undo());
@@ -289,7 +292,7 @@ function advance(dt) {
   }
   if (!over && (won(g) || lost(g))) { endT += dt; if (endT > 1.6) { endT = 0; finish(); } } else endT = 0;
 }
-const active = () => $('veil').hidden;
+const active = () => $('veil').hidden && $('karte').hidden;
 let prev = 0, slow = 0, cnt = 0; const manual = !!window.handbetrieb;
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (t - prev) / 1000); if (manual) return;
@@ -309,6 +312,7 @@ function unsel() { if (sel >= 0) board.userData.tubes[sel].userData.glow.materia
 $('view').addEventListener('pointerdown', e => { unsel(); press(pick(e)); });
 addEventListener('keydown', e => {
   if (!$('veil').hidden) { if (e.key === 'Escape' && !over) close(); return; }
+  if (!$('karte').hidden) { if (e.key === 'Escape') zuKarte(); return; }
   const n = g.tr.n, d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
   if (d) { const s = sel; unsel(); sel = s < 0 ? 0 : (s + d + n) % n; e.preventDefault(); }
   else if ((e.key === ' ' || e.key === 'Enter') && sel >= 0 && e.target.tagName !== 'BUTTON') { press(sel); e.preventDefault(); }
@@ -317,19 +321,24 @@ addEventListener('keydown', e => {
 $('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = () => start(save.lvl);
 // Offen ist ein Level, wenn das vorige gelöst ist; in den Einstellungen lassen sich alle öffnen
 const isOpen = n => save.all || n > LEVELS.length || n <= save.open || !!save.best[n - 1];
-$('bMenu').onclick = () => {
-  if (over) return; const solved = Object.keys(save.best).length; let h = '';
-  const item = n => { const b = save.best[n]; return `<button data-a="${n}" class="${n === save.lvl ? 'cur' : b ? 'ok' : ''}" ${isOpen(n) ? '' : 'disabled'} aria-label="Level ${n}${b ? ', gelöst' : isOpen(n) ? '' : ', gesperrt'}">${n > LEVELS.length ? 'P' + (n - LEVELS.length) : n}<small>${b ? b + ' Züge' : ''}</small></button>`; };
-  const part = (name, from, to) => { let x = `<h3>${name}</h3><div class="grid">`; for (let n = from; n <= to; n++) x += item(n); return x + '</div>'; };
-  const extra = PROBE.length ? part('Neu zum Testen', LEVELS.length + 1, ALL.length) : ''; // steht fest über der Liste
-  for (let i = 0; i < LEVELS.length; i += 10) h += part(WORLDS[LEVELS[i].w].name, i + 1, Math.min(LEVELS.length, i + 10));
-  card(`<h2>${solved} von ${LEVELS.length} gelöst</h2><div id="extra">${extra}</div><div id="list">${h}</div><div class="row"><button class="alt" data-a="x">Schließen</button></div>`, a => a === 'x' ? close() : start(+a));
-  $('card').querySelector('.cur')?.scrollIntoView({ block: 'center' });
-};
+const done = n => !!save.best[n] || n < save.open, KAP = Math.ceil(LEVELS.length / 10), REISE = 50; // REISE: erste Welt der Weltreise
+const kapitel = i => { const v = i * 10 + 1, b = Math.min(LEVELS.length, v + 9); let gut = 0; for (let n = v; n <= b; n++) if (done(n)) gut++; return { v, b, gut, alle: b - v + 1, name: WORLDS[LEVELS[v - 1].w].name }; };
+function atlas() { // Weltkarte öffnen; sie rollt zur Station des aktuellen Levels
+  if (over) return; const da = Math.min(KAP - 1, (save.lvl - 1) / 10 | 0), orte = Array.from({ length: KAP }, (_, i) => { const k = kapitel(i); return { ...k, bg: WORLDS[LEVELS[k.v - 1].w].bg, offen: isOpen(k.v), hier: i === da }; }), m = karte(orte, REISE);
+  $('stand').textContent = `${orte.reduce((s, o) => s + o.gut, 0)} von ${LEVELS.length} Leveln gelöst, ${m.fertig} Andenken`; $('rolle').innerHTML = m.html; $('karte').hidden = false; toast(''); $('rolle').scrollTop = m.y(da) - $('rolle').clientHeight * .55; $('rolle').focus();
+}
+function zuKarte() { $('karte').hidden = true; dirty = 3; }
+function ort(i) { // eine Station: ihre zehn Level
+  const k = kapitel(i), item = n => { const b = save.best[n]; return `<button data-a="${n}" class="${n === save.lvl ? 'cur' : done(n) ? 'ok' : ''}" ${isOpen(n) ? '' : 'disabled'} aria-label="Level ${n}${done(n) ? ', gelöst' : isOpen(n) ? '' : ', gesperrt'}">${n}<small>${b ? b + ' Züge' : ''}</small></button>`; };
+  let h = ''; for (let n = k.v; n <= k.b; n++) h += item(n); const voll = k.gut === k.alle;
+  card(`<div class="kopf ${voll ? 'voll' : 'matt'}"><span class="mund">${bild(i, 54)}</span><div><h2>${k.name}</h2><p>${voll ? 'Andenken: ' + ANDENKEN[i][0] : `${k.gut} von ${k.alle} gelöst`}</p></div></div><div class="grid">${h}</div><div class="row"><button class="alt" data-a="x">Zur Karte</button></div>`, a => { if (a === 'x') return close(); zuKarte(); start(+a); });
+}
+$('bMenu').onclick = atlas; $('bZu').onclick = zuKarte;
+$('rolle').onclick = e => { const b = e.target.closest('.ort'); if (!b) return; const i = +b.dataset.w; if (isOpen(i * 10 + 1)) ort(i); else { toast(`${kapitel(i).name} öffnet sich, sobald Level ${i * 10} geschafft ist.`, 2600); } };
 function settings() {
   const o = (k, s) => `<button class="opt" data-a="${k}" aria-pressed="${save[k]}"><span>${s}</span><span>${save[k] ? 'An' : 'Aus'}</span></button>`, tempo = `<button class="opt" data-a="tempo"><span>Tempo der Bahn</span><span>${TEMPO[save.tempo][0]}</span></button>`;
-  card(`<h2>Einstellungen</h2>${tempo}${o('snd', 'Klänge')}${o('sym', 'Symbole auf den Murmeln')}${o('all', 'Alle Level öffnen')}${app.installable() ? '<button class="opt" data-a="app"><span>Als App installieren</span><span>Los</span></button>' : ''}<button class="opt" data-a="such"><span>Version <span id="ver"></span></span><span>Update suchen</span></button><div class="row"><button class="go" data-a="x">Fertig</button></div>`, a => {
-    if (a === 'x') return close(); if (a === 'app') { close(); return app.install(); } if (a === 'such') { app.search(); close(); return toast('Suche läuft. Gibt es etwas Neues, erscheint oben ein Knopf.', 4000); } save[a] = a === 'tempo' ? (save.tempo + 1) % 3 : !save[a]; keep(); snd.sound.on = save.snd; if (a === 'snd') snd.wake();
+  card(`<h2>Einstellungen</h2>${tempo}${o('snd', 'Klänge')}${o('sym', 'Symbole auf den Murmeln')}${o('all', 'Alle Level öffnen')}${app.installable() ? '<button class="opt" data-a="app"><span>Als App installieren</span><span>Los</span></button>' : ''}${PROBE.length ? '<button class="opt" data-a="probe"><span>Neue Elemente testen</span><span>Los</span></button>' : ''}<button class="opt" data-a="such"><span>Version <span id="ver"></span></span><span>Update suchen</span></button><div class="row"><button class="go" data-a="x">Fertig</button></div>`, a => {
+    if (a === 'x') return close(); if (a === 'probe') return start(LEVELS.length + 1); if (a === 'app') { close(); return app.install(); } if (a === 'such') { app.search(); close(); return toast('Suche läuft. Gibt es etwas Neues, erscheint oben ein Knopf.', 4000); } save[a] = a === 'tempo' ? (save.tempo + 1) % 3 : !save[a]; keep(); snd.sound.on = save.snd; if (a === 'snd') snd.wake();
     board.traverse(m => { if (m.userData.f) kit.look(m, save.sym); }); dirty = 3; settings();
   });
   app.version().then(v => { const e = $('ver'); if (e) e.textContent = v; });
@@ -338,4 +347,4 @@ $('bSet').onclick = () => { if (!over) settings(); };
 
 app.offline(() => { $('upd').hidden = false; }); $('upd').onclick = () => location.reload();
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
-if (manual) window.spiel = { get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n + 2 ? pressMag() : t > g.tr.n + 1 ? pressRail() : t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };
+if (manual) window.spiel = { atlas, ort, finish, save, get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n + 2 ? pressMag() : t > g.tr.n + 1 ? pressRail() : t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => settled(g), draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };

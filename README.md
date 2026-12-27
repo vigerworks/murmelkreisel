@@ -54,6 +54,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | `levels.js` | 500 Level mit geprüfter Lösung (erzeugt) |
 | `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
+| `karte.js` | Weltkarte mit Stationen und Andenken |
 | `game.js` | Ablauf, Eingabe, Oberfläche |
 | `app.js`, `manifest.webmanifest`, `icons/` | Installation als App |
 | `sw.js` | Offline-Speicher, erzeugt mit `tools/sw.mjs` |
