@@ -1,6 +1,6 @@
 // Regeltests an kleinen, von Hand gebauten Brettern
 import assert from 'node:assert/strict';
-import { frei, make, tap, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
+import { alle, copy, frei, make, tap, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
 const go = (lv, taps, ph = 0) => { const g = make({ s: 'oval', c: 5, ...lv }, ph); for (const t of taps) { assert.ok(tap(g, t), 'Zug ' + t); rest(g); } return g; }, colors = a => a.map(col).join('');
 for (let ph = 0; ph < 20; ph += 1.7) {
   let g = go({ t: [[1, 2], [], [], [3, 2], [], [1]] }, [0], ph); assert.equal(colors(g.tubes[3]), '322', 'passende vor leerer Röhre');
@@ -96,5 +96,16 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   for (let w = 0; w < 30; w += 5) { g = make({ s: 'doppel', c: 2, t: [[1, 2], [1, 4, 4], [9, 7], [5], [6, 8, 8], [6, 3], [6], [6]] }, ph); tap(g, 0); for (const t of [4, 8, 1]) { for (let i = 0; i < w; i++) step(g, DS); tap(g, t); } let q = 0; while (!settled(g) && q++ < 6000) step(g, DS); assert.ok(q < 6000, 'blockiert sich'); }
   // Heimat: vier gleiche schließen nur auf dem richtigen Ring (Farbe 1 gehört auf den zweiten) und lassen sich sonst weiterkippen
   g = make({ s: 'doppel', c: 5, y: [2, 1], t: [[2, 1], [1, 1, 1], [2, 2, 2], [], [], [], [], []] }, ph); tap(g, 0); rest(g); assert.equal(g.done, 0); tap(g, 8); assert.ok(tap(g, 1)); rest(g); assert.equal(g.done, 1);
+}
+// Wendebrett: Vorn sind 1 und 2 fertig, dann dreht es sich; die beiden 3er von vorn liegen hinten in Röhre 4, Zähler und fertige Farben bleiben
+for (let ph = 0; ph < 12; ph += 1.7) {
+  const lv = { s: 'oval', c: 5, t: [[1, 1, 1], [2, 2, 2], [3, 1], [3, 2], [], []], mit: [3, 4], rs: { s: 'quadrat', c: 4, t: [[4, 4, 3], [4, 4], [3], [], [], [], [], []] } };
+  let g = make(lv, ph), vor, ev = []; assert.equal(alle(lv).length, 16); assert.ok(tap(g, 2)); rest(g); assert.equal(g.done, 1); assert.ok(g.hinten); vor = copy(g);
+  assert.ok(tap(g, 3)); let q = 0; while (!settled(g) && q++ < 6000) step(g, DS, (e, t, n) => ev.push([e, t, n])); assert.deepEqual(ev.filter(e => e[0] === 'wende'), [['wende', 4, 2]]);
+  assert.equal(g.tr.shape, 'quadrat'); assert.equal(g.done, 2); assert.equal(g.moves, 2); assert.equal(colors(g.tubes[4]), '33'); assert.ok(!won(g) && !g.hinten);
+  assert.ok(vor.hinten && vor.tr.shape === 'oval' && vor.tubes[3].length === 2, 'Zurück über das Umdrehen'); assert.ok(tap(vor, 3)); rest(vor); assert.equal(vor.tr.shape, 'quadrat');
+  for (const t of [0, 2, 1]) { assert.ok(tap(g, t)); rest(g); } assert.ok(won(g)); assert.equal(g.done, 4);
+  // Beide Röhren gleichzeitig getippt: dasselbe Ergebnis
+  g = make(lv, ph); tap(g, 2); tap(g, 3); rest(g); assert.equal(g.tr.shape, 'quadrat'); assert.equal(colors(g.tubes[4]), '33');
 }
 console.log('Regeln in Ordnung');

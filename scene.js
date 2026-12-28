@@ -74,7 +74,12 @@ export const WORLDS = [
   { name: 'Kanada', bg: '#a8432f', plate: 'oak', groove: 'slate', rim: 'ebony', env: .8, sun: '#ffeed6', power: 2.5, sky: '#ffe0d0', bits: ['#ffb14a', .4, -.5] },
   { name: 'Australien', bg: '#d08a4a', plate: 'birch', groove: 'terra', rim: 'plum', env: .8, sun: '#fff0cf', power: 2.7, sky: '#ffe8cc', bits: ['#ffe6b0', .28, .2] },
   { name: 'Türkei', bg: '#7a8fd0', plate: 'birch', groove: 'amber', rim: 'terra', env: .84, sun: '#fff0dc', power: 2.5, sky: '#eef0ff', bits: ['#ffffff', .3, .5] },
-  { name: 'Peru', bg: '#4f8f6a', plate: 'stone', groove: 'coral', rim: 'plum', env: .82, sun: '#fff3d6', power: 2.6, sky: '#e4ffe9', bits: ['#ffd23c', .32, .4] }
+  { name: 'Peru', bg: '#4f8f6a', plate: 'stone', groove: 'coral', rim: 'plum', env: .82, sun: '#fff3d6', power: 2.6, sky: '#e4ffe9', bits: ['#ffd23c', .32, .4] },
+  { name: 'Frankreich', bg: '#8f86c8', plate: 'birch', groove: 'blue', rim: 'plum', env: .84, sun: '#fff2e2', power: 2.5, sky: '#f1edff', bits: ['#ffffff', .3, .3] },
+  { name: 'Marokko', bg: '#c96a48', plate: 'ash', groove: 'slate', rim: 'amber', env: .82, sun: '#fff0d2', power: 2.7, sky: '#ffe6d2', bits: ['#ffd98a', .28, .2] },
+  { name: 'Thailand', bg: '#2f9c93', plate: 'oak', groove: 'amber', rim: 'ebony', env: .82, sun: '#fff4d2', power: 2.6, sky: '#dcfff8', bits: ['#ffd1e6', .34, -.35] },
+  { name: 'Neuseeland', bg: '#6aa84f', plate: 'stone', groove: 'terra', rim: 'ebony', env: .84, sun: '#fff8e0', power: 2.6, sky: '#eaffdf', bits: ['#ffffff', .3, .5] },
+  { name: 'Finnland', bg: '#7fb0cc', plate: 'birch', groove: 'slate', rim: 'blue', env: .86, sun: '#f4f8ff', power: 2.4, sky: '#eef8ff', bits: ['#ffffff', .34, -.4] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -195,8 +200,16 @@ export function makeKit(renderer) {
     const k = new T.Group(), put = (geo, x, z, rx = 0, rz = 0) => { const o = new T.Mesh(geo, mat.schluessel); o.position.set(x, 0, z); o.rotation.set(rx, 0, rz); o.castShadow = true; k.add(o); };
     put(new T.TorusGeometry(.19, .065, 10, 24), 0, -.27, Math.PI / 2); put(new T.BoxGeometry(.11, .1, .56), 0, .18); put(new T.BoxGeometry(.2, .1, .09), .12, .28); put(new T.BoxGeometry(.2, .1, .09), .12, .42); k.position.y = .47; return k;
   }
+  // Wendebrett: Die Farbe, die auf beiden Seiten liegt, trägt zwei goldene Drehpfeile; in der Mitte bleibt Platz für das Symbol
+  const pfeil = new T.SpriteMaterial({ depthWrite: false, map: (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.lineCap = 'round';
+    for (const [f, b] of [['#241400', 23], ['#ffe27a', 9]]) for (const a of [0, Math.PI]) { x.strokeStyle = x.fillStyle = f; x.lineWidth = b; x.beginPath(); x.arc(64, 64, 44, a + .55, a + 2.45); x.stroke(); x.save(); x.translate(64, 64); x.rotate(a + 2.55); x.translate(44, 0); x.lineWidth = b * .7; x.lineJoin = 'round'; x.beginPath(); x.moveTo(-14, 0); x.lineTo(14, 0); x.lineTo(0, 18); x.closePath(); x.fill(); x.stroke(); x.restore(); }
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  })() });
+  function wende(b) { const s = new T.Sprite(pfeil); s.position.copy(up); s.scale.setScalar(.8); s.visible = !b.userData.hidden; b.add(s); b.userData.w = s; }
   function look(g, symbols) {
     const u = g.userData; u.m.material = u.hidden ? grey : ballMat[u.f];
+    if (u.w) u.w.visible = !u.hidden;
     u.s.material = sym[u.hidden ? 15 : u.f]; u.s.visible = u.hidden || symbols; u.s.scale.setScalar(u.hidden ? .64 : .5);
   }
   function flat(geo, scale, ox) { // Holzmaserung von oben auflegen
@@ -374,5 +387,5 @@ export function makeKit(renderer) {
     const next = new T.Mesh(new T.TorusGeometry(.4, .07, 10, 32), new T.MeshBasicMaterial({ color: '#fff3a0' })); next.rotation.x = Math.PI / 2; next.position.y = .27 + H; next.visible = false; g.add(next);
     Object.assign(g.userData, { tr, tunnel, mitte: TW / 2, hu: hu + TW / 2 + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, gewichte, next, sw, jar, rail, magnet }); return g;
   }
-  return { KLEIN, env, mat, marble, panzer, reifen, chain, strecke, key, look, table, CY, MY };
+  return { KLEIN, env, mat, marble, panzer, wende, reifen, chain, strecke, key, look, table, CY, MY };
 }

@@ -1,7 +1,9 @@
-import { kette, schwer, track, tubeLen, atHome, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
+import { alle, kette, schwer, track, tubeLen, atHome, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
 // Bewertung einer Stellung: fertige Farben, Murmeln auf der Bahn, Farbwechsel in den Röhren, Murmeln fern der Heimat
-const wert = g => g.done * 5 - (g.key ? 4 : 0) - g.chains.length * 1.5 - g.jar.length * .8 - g.park.length * .6 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
-const key = g => g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0) + 128 * kette(g, m)).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => (m & 15) + (schwer(g, m) ? 64 : 0)).sort().join() + '/' + g.veil.join() + g.flap.join('') + (g.rail ? '/' + g.sig + g.park.map(m => m & 15).join() : '') + (g.load.length ? '/' + g.mag + g.arm : '') + (g.nach.length ? '/n' + g.nach.length : '') + (g.deck.some(Boolean) ? '/' + g.deck.map(a => a ? a.length : 0).join('') : '') + (g.glass ? '/' + g.jar.map(m => m & 15).sort().join() : '');
+// Rückseite des Wendebretts: So viele Farbwechsel liegen dort noch. Ohne sie sähe das Umdrehen wie ein Rückschritt aus und der Testspieler würde es meiden
+const wechsel = new WeakMap(), rest2 = l => { if (!wechsel.has(l)) wechsel.set(l, l.t.reduce((s, a) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length, 0) + (l.n || []).length * 1.5 + (l.b || 0) + (l.x ? 4 : 0)); return wechsel.get(l); };
+const wert = g => g.done * 5 - (g.hinten ? 6 + rest2(g.hinten) : 0) - (g.key ? 4 : 0) - g.chains.length * 1.5 - g.jar.length * .8 - g.park.length * .6 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
+const key = g => (g.hinten ? 'v' : '') + g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0) + 128 * kette(g, m)).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => (m & 15) + (schwer(g, m) ? 64 : 0)).sort().join() + '/' + g.veil.join() + g.flap.join('') + (g.rail ? '/' + g.sig + g.park.map(m => m & 15).join() : '') + (g.load.length ? '/' + g.mag + g.arm : '') + (g.nach.length ? '/n' + g.nach.length : '') + (g.deck.some(Boolean) ? '/' + g.deck.map(a => a ? a.length : 0).join('') : '') + (g.glass ? '/' + g.jar.map(m => m & 15).sort().join() : '');
 // Gibt die Zugfolge zurück, null ohne Lösung; solve.all = true, wenn wirklich alles durchsucht wurde
 // noise > 0 mischt die Reihenfolge der Versuche und führt so zu anderen Lösungen
 // sicher = true lässt nur Züge zu, die zu jedem Zeitpunkt des Tippens dasselbe ergeben
@@ -9,9 +11,9 @@ function gleich(g, zug) {
   let k0 = null; for (let i = 0; i < 12; i++) { const h = copy(g); for (const t of zug) { for (let w = i * 19; w > 0; w--) step(h, DS); if (!tap(h, t)) return false; rest(h); } const k = key(h); if (k0 === null) k0 = k; else if (k !== k0) return false; } return true;
 }
 export function solve(lv, max = 6000, noise = 0, from = null, sicher = false) {
-  const seen = new Set(); let n = 0; solve.all = true;
+  const seen = new Set(), lang = lv.rs ? 84 : 60; let n = 0; solve.all = true; if (lv.rs) max *= 2;
   const go = (g, path) => {
-    if (won(g)) return path; if (lost(g)) return null; if (path.length > 60) { solve.all = false; return null; }
+    if (won(g)) return path; if (lost(g)) return null; if (path.length > lang) { solve.all = false; return null; }
     const k = key(g); if (seen.has(k)) return null; if (++n > max) { solve.all = false; return null; } seen.add(k);
     const next = [];
     // Wenden lohnt nur zusammen mit dem nächsten Tippen, deshalb als Doppelzug
@@ -74,7 +76,7 @@ const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i;
 export function random(p) {
   let tight = 0;
   for (;;) {
-    const paare = mix([[1, 11], [2, 12], [3, 13], [4, 14]]).slice(0, p.muster || 0).flat(), col = mix([...paare, ...mix([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(c => !paare.includes(c))).slice(0, p.f - paare.length)]), bag = mix(col.flatMap(c => [c, c, c, c])); // jede Farbe genau einmal
+    const paare = p.nur ? [] : mix([[1, 11], [2, 12], [3, 13], [4, 14]]).slice(0, p.muster || 0).flat(), col = p.nur ? mix([...p.nur]) : mix([...paare, ...mix([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(c => !paare.includes(c))).slice(0, p.f - paare.length)]), bag = mix([...col.flatMap(c => [c, c, c, c]), ...(p.teil ? Array(p.teil[1]).fill(p.teil[0]) : [])]); // jede Farbe genau einmal
     const k = mix([...Array(p.k3 || 0).fill(3), ...Array(p.k5 || 0).fill(5), ...Array(p.n - (p.k3 || 0) - (p.k5 || 0)).fill(4)]), t = k.map(() => []), o = k.map(() => 0), order = mix(k.map((_, i) => i));
     const locks = order.filter(i => k[i] > 3).slice(0, p.lock || 0); locks.forEach((i, j) => o[i] = col[j]);
     const use = order.filter(i => !o[i]).slice(0, p.n - (p.lock || 0) - (p.e || 0)); const dk = mix(use.filter(i => k[i] === 4)).slice(0, p.deck || 0), unten = k.map(() => 0); for (const i of dk) unten[i] = bag.splice(0, 4); const folge = Array.from({ length: p.tunnel || 0 }, () => bag.splice(0, 4)); if ([...unten, ...folge].some(a => a && new Set(a).size < 3)) continue; if (dk.length < (p.deck || 0) || use.reduce((s, i) => s + k[i], 0) < bag.length) { if (++tight > 500) throw Error('zu wenig Platz'); continue; }
@@ -107,7 +109,7 @@ export function random(p) {
     pos((j, a) => j < a.length - 1).slice(0, p.hid || 0).forEach(([i, j]) => t[i][j] |= HID); pos(() => true).filter(([i, j]) => !(t[i][j] & HID)).slice(0, p.ice || 0).forEach(([i, j]) => t[i][j] |= ICE);
     if (p.hid) for (const a of [...unten, ...folge]) if (a) for (let j = 0; j < 3; j++) if (Math.random() < .4) a[j] |= HID;
     // Stahlkugeln: offen sichtbar, nicht ganz unten, jede in einer anderen Farbe und Röhre
-    const stahl = []; if (p.steel) { for (const [i, j] of pos(j => j > 0)) if (stahl.length < p.steel && !(t[i][j] & (HID | ICE)) && !stahl.some(([a, b]) => a === i || (t[a][b] & 15) === t[i][j])) stahl.push([i, j]); if (stahl.length < p.steel) continue; }
+    const stahl = []; if (p.steel) { for (const [i, j] of pos(j => j > 0)) if (stahl.length < p.steel && !(t[i][j] & (HID | ICE)) && t[i][j] !== p.teil?.[0] && !stahl.some(([a, b]) => a === i || (t[a][b] & 15) === t[i][j])) stahl.push([i, j]); if (stahl.length < p.steel) continue; }
     // Kettenmurmeln: offen sichtbar, je Röhre höchstens eine; die erste sperrt meist gleich ihre Röhre, die zweite liegt unter fremden Farben
     const glied = []; if (p.kette) {
       const belegt = new Set(stahl.map(a => a[0])), vorne = (i, j) => j === t[i].length - 1, da = pos(() => true).filter(([i, j]) => !v[i] && !(t[i][j] & (HID | ICE)) && !belegt.has(i));
@@ -119,14 +121,22 @@ export function random(p) {
   }
 }
 
+// Wendebrett: v und h beschreiben Vorder- und Rückseite, dazu kommt eine Farbe, die auf beiden liegt (vorn ein bis drei Murmeln)
+export function wendebrett(v, h) {
+  const bunt = mix([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), f = v.f + h.f + 1; if (f > 10) bunt.splice(R(10), 0, ...mix([11, 12, 13, 14]).slice(0, f - 10));
+  const c = bunt.pop(), da = v.teil || 1 + R(3), nv = bunt.splice(0, v.f), vorn = random({ ...v, nur: nv, teil: [c, da] }), rs = random({ ...h, nur: bunt.splice(0, h.f), teil: [c, 4 - da] });
+  const r = mix(rs.t.map((_, i) => i)).find(i => !rs.t[i].length && !rs.v?.[i] && !rs.o?.[i] && (!rs.k || rs.k[i] > 3)); if (r === undefined) throw Error('kein Platz für die gemeinsame Farbe');
+  return { ...vorn, rs, mit: [c, r] };
+}
+
 // Schwierigkeit aus Sicht eines Menschen: Wie oft kommt der Löser mit nur 150 Stellungen durch? Level, die Volker geschafft hat, liegen bei .8 bis 1
 export const quote = (lv, n = 20) => { let k = 0; for (let i = 0; i < n; i++) if (solve(lv, 150, .5 + i % 6 * .5)) k++; return k / n; };
 
 // Spielt wie ein Mensch ohne langes Vorausrechnen: immer der Zug, der gerade am besten aussieht. Ergebnis: Anteil fertiger Farben im Schnitt.
 // Level, die Volker zu schwer waren, lagen alle unter .1; geschaffte meist über .17. ladungen begrenzt, wie oft der Magnet benutzt wird
 export function mensch(lv, n = 40, ladungen = 9) {
-  const f = [...lv.t, ...(lv.e || []).filter(Boolean), ...(lv.nach || [])].flat().length / 4, w = wert; let d = 0; for (let r = 0; r < n; r++) {
-    const g = make(lv, Math.random() * 20); let mag = 0; for (let k = 0; k < 110 && !won(g) && !lost(g); k++) {
+  const f = alle(lv).length / 4, w = wert; let d = 0; for (let r = 0; r < n; r++) {
+    const g = make(lv, Math.random() * 20); let mag = 0; for (let k = 0; k < (lv.rs ? 160 : 110) && !won(g) && !lost(g); k++) {
       let b = null, bw = -1e9; const nimm = (h, m) => { const v = w(h) + m - (lost(h) ? 50 : 0) + Math.random() * 2.5; if (v > bw) { bw = v; b = h; } };
       for (let t = 0; t <= g.tr.n + 1; t++) if (t !== g.tr.n && canTap(g, t)) { const h = copy(g); tap(h, t); rest(h); nimm(h, 0); }
       if (g.tr.rings > 1) for (let t = 0; t < g.tr.n; t++) { const h = copy(g); tap(h, g.tr.n); rest(h); if (canTap(h, t)) { tap(h, t); rest(h); nimm(h, -.3); } }

@@ -3,8 +3,8 @@
 import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
-import { random, solve, robust, luck, traps, quote, mensch } from './solver.mjs';
-import { schwer, make, copy, canTap, tap, step, settled, DS } from '../core.js';
+import { random, wendebrett, solve, robust, luck, traps, quote, mensch } from './solver.mjs';
+import { alle, schwer, make, copy, canTap, tap, step, settled, DS } from '../core.js';
 import { LEVELS as OLD } from '../levels.js';
 
 // sh: Bahnformen im Wechsel, x(k, d): Zusatzelemente im k-ten Level des Kapitels, h: Hinweise (Nummer im Kapitel → Text)
@@ -101,9 +101,16 @@ const TAB = [
   ['q8 KSh', 'c8 KRh', 'r10 XVh', 'd10 eMMh', 'o10 KXh', 'q8 KWWh', 'r10 HXBh', 'c8 KVh', 'd10 eYFh', 'r10 KKHVh'],
   ['q8 HRh', 'r10 KRh', 'o10 KYh', 'q8 KZh', 'b10 XHh', 'r10 Kih', 'd10 eMUh', 'o10 KNh', 'c8 KXBh', 'q10 KXBh'],
   ['r10 KFh', 'd10 eMSh', 'q8 KXh', 'r10 HXVh', 'r10 KHVh', 'h8 KQh', 'q8 KHUh', 'd10 eMRh', 'r10 KXVh', 'r12 XXHBh'],
-  ['q8 KWWi', 'r10 HXh', 'o10 KYih', 'd10 eYMh', 'c8 KXRh', 'q10 KKh', 'o10 KNh', 'h8 KHXh', 'r10 KKXBh', 'o12 KKXHYNh']
+  ['q8 KWWi', 'r10 HXh', 'o10 KYih', 'd10 eYMh', 'c8 KXRh', 'q10 KKh', 'o10 KNh', 'h8 KHXh', 'r10 KKXBh', 'o12 KKXHYNh'],
+  // a/b: Wendebrett, vorn a, hinten b
+  ['o6/k6', 'q8 h/o6 h', 'r10 KVh', 'o8 Xh/q8 h', 'q8 KHh', 'r8 Hh/c8 h', 'o10 XRh', 'q8 Vh/r8 Xh', 'r10 KXh', 'q8 XRh/r8 HVh'],
+  ['q8 Rh/o8 h', 'o10 KYh', 'o8 Zh/r8 h', 'd10 eMMh', 'r8 Xh/q8 Rh', 'c8 KHh', 'b10 XBh', 'q8 Rh/k8 Hh', 'r10 HVRh', 'r8 XZh/q8 HRh'],
+  ['r8 Uh/o8 Vh', 'q8 KRh', 'd10 eYh', 'q8 Hh/r8 Xh', 'o10 KXZh', 'r8 Sh/c8 Kh', 'q10 KKh', 'k8 Xh/q8 Vh', 'r10 KHXh', 'r8 HVh/c8 KXh'],
+  ['q8 Fh/o8 h', 'r10 XFh', 'o8 Eh/h8 Xh', 'd10 eMRh', 'q8 KHUh', 'r8 Vh/q8 Xh', 'o10 KNh', 'c8 Hh/r8 Rh', 'q10 KXVh', 'q8 KHh/r8 XBh'],
+  ['r8 ih/q8 h', 'o10 KYih', 'q8 Xih/r8 Hh', 'd10 eMSh', 'r10 KXVih', 'c8 Fh/o8 Xh', 'q10 KKHh', 'b10 XYBh', 'r8 KUh/q8 HXh', 'r8 KXh/k6 HBh']
 ];
 const TIPS = {
+  651: 'Neu: das Wendebrett. Ist die Vorderseite gelöst, dreht es sich um. Die Farbe mit den goldenen Pfeilen liegt auf beiden Seiten.', 652: 'Die Farbe mit den goldenen Pfeilen wird erst auf der Rückseite fertig. Sammle vorn die anderen Farben.', 654: 'Vorn eine Kette, hinten das Quadrat.', 656: 'Vorn eine Stahlkugel, hinten das Kleeblatt.', 661: 'Marokko: Durchlauf, Zwillinge und zwei Seiten.', 671: 'Thailand: Drehröhren, Steine und Wendebretter.', 681: 'Neuseeland: Klappen, Ketten und Wendebretter.', 691: 'Finnland: Hier wird es eisig, auf beiden Seiten.', 700: 'Level 700: zwei volle Seiten mit Tunnel, Ketten, Stahlkugel und Doppeldecker. Viel Erfolg!',
   601: 'Neu: der Glastunnel. Ist eine Röhre fertig, nimmt die nächste aus dem Tunnel genau ihren Platz ein.', 602: 'Im Tunnel siehst du schon, was kommt. Die Röhre im goldenen Rahmen ist als Nächste dran.', 605: 'Tunnel und Kette zusammen.', 606: 'Tunnel und Stahlkugel zusammen.', 608: 'Zwei Röhren warten im Tunnel.', 612: 'Neue Bahnform: das Kleeblatt.', 621: 'Australien: Durchlauf, Schlüssel und Zwillinge am Tunnel.', 631: 'Türkei: Klappen, Ketten und Nachschub.', 641: 'Peru: Eis, Schlösser und Nachschub.', 650: 'Level 650: zwei Röhren im Tunnel, Kette, Stahlkugel, Schlüssel und Magnet. Viel Erfolg!',
   551: 'Neu: Kettenmurmeln. Zwei Murmeln hängen zusammen und rollen erst, wenn beide ganz vorn liegen. Dann springt die Kette auf.', 552: 'Schau, wo das andere Ende der Kette steckt, und grab es zuerst aus.', 554: 'Neue Bahnform: das Herz.', 555: 'Kette und Stahlkugel zusammen.', 556: 'Neue Bahnform: das Quadrat, mit Röhren oben, in der Mitte und unten.', 557: 'Zwei Ketten: Überlege, welche du zuerst öffnest.', 574: 'Noch eine neue Bahnform: das Rechteck. Und Zwillinge kippen auch hier gemeinsam.', 561: 'Schottland: Steine auf der Bahn und Ketten im Brett.', 571: 'Mexiko: Die Kette trifft auf Durchlauf, Schlüssel und Zwillinge.', 581: 'China: Klappen, feste Reihenfolge und Ketten.', 591: 'Brasilien: Eis, Schlösser und Ketten.', 600: 'Level 600: zwei Ketten, Stahlkugel, Schlüssel, Magnet und Doppeldecker. Viel Spaß!',
   501: 'Neu: die Stahlkugel. Sie ist so schwer, dass sie auf der Bahn zwei Plätze braucht: einen für sich, einen für ihr Gegengewicht.', 502: 'Ist auf der Bahn nur ein Platz frei, bleibt die Stahlkugel in ihrer Röhre.', 504: 'Zwei Stahlkugeln: Schick sie lieber nicht gleichzeitig los.', 508: 'Stahlkugel und Doppeldecker zusammen.', 509: 'Keine freie Röhre und eine schwere Kugel. Schaff erst Platz auf der Bahn.', 511: 'Venedig: Nach dem Finale geht es erst einmal ruhig weiter.', 521: 'Kenia: Die Stahlkugel trifft auf Durchlauf, Schlüssel und Kette.', 531: 'Indien: Hier wechseln sich leichte und schwere Kugeln ab.', 541: 'Island: Eis, Schlösser und schwere Kugeln.', 550: 'Level 550: drei Stahlkugeln, Schlüssel, Magnet und Doppeldecker. Gute Reise!',
@@ -127,8 +134,21 @@ const TIPS = {
 // Ab Level 501: So viele Farben soll der menschenähnliche Testspieler im Schnitt fertig bekommen. Jedes Kapitel beginnt leicht und steigt in zwei Wellen
 const ZIEL = [.92, .82, .72, .6, .5, .75, .62, .52, .45, .36], ZIEL2 = [.85, .74, .62, .5, .42, .66, .52, .43, .37, .32], ZIEL3 = [.8, .68, .56, .45, .38, .6, .47, .39, .33, .28]; // ab 551 etwas schwerer, ab 601 noch eine Idee (Rückmeldungen nach Level 550 und 600)
 const GOAL = [.75, .6, .4, .3, .25, .35, .2, .15, .1, .02];
+// Wendebrett: beide Seiten einzeln planen; zusammen höchstens 13 Farben, die gemeinsame mitgezählt
 function plan2(i) {
-  const ch = i / 10 | 0, k = i % 10, [form, el, cups] = TAB[ch - 10][k].split(' '), n = +form.slice(1), c = x => el.split(x).length - 1, T = c('T');
+  const [v, h] = TAB[(i / 10 | 0) - 10][i % 10].split('/'); if (!h) return seite(i, v);
+  const a = seite(i, v), b = seite(i, h), p = { ...a, wv: a, wh: b, art: v + ' / ' + h, steel: a.steel + b.steel, kette: a.kette + b.kette, spin: a.spin + b.spin, flow: a.flow + b.flow, b: Math.max(a.b, b.b) }; a.muster = b.muster = 0;
+  a.f--; b.f--; while (a.f + b.f > 12) (a.f > b.f ? a : b).f--; p.f = a.f + b.f + 1; p.f0 = [a.f, b.f]; return p;
+}
+// Brett würfeln. c über 10 heißt beim Wendebrett: dichter Aufbau. Eine Seite ist dann randvoll (zwei lange Röhren), überzählige leere Röhren der anderen stecken unter Klappen; zusammen höchstens 14 Farben
+const ziehe = (p, c) => {
+  if (!p.wv) return random({ ...p, c }); const d = p.f0[0] + p.f0[1] + 1 - p.f, s = (q, x) => ({ ...q, ...x, c: Math.min(9, c % 10 + q.steel) });
+  if (c < 10) return wendebrett(s(p.wv, { f: p.f0[0] - (d > 1) }), s(p.wh, { f: p.f0[1] - (d > 0) })); // fehlen Farben, erst hinten, dann vorn eine weniger
+  const m = q => q.n - q.e + q.tunnel + q.deck, v = p.wv, h = p.wh, erst = Math.random() < .5, x = erst ? v : h, y = erst ? h : v, a = Math.min(8, m(x)), b = Math.min(13 - a, m(y) - 1), zu = Math.min(2, m(y) - 1 - b), X = s(x, { f: a, k5: 2 }), Y = s(y, { f: b, ve: y.ve + zu, e: y.e + zu });
+  return wendebrett({ ...(erst ? X : Y), teil: 2 }, erst ? Y : X);
+};
+function seite(i, code) {
+  const ch = i / 10 | 0, k = i % 10, [form, el = '', cups] = code.split(' '), n = +form.slice(1), c = x => el.split(x).length - 1, T = c('T');
   const chain = c('D') ? 3 : c('C') ? 2 : 0, vf = c('V') + chain, ve = c('v'), one = c('E'), b = c('S') ? (n < 10 || i === 199 || form[0] === 'd' ? 2 : 3) : 0, lock = c('l'), k3 = c('k'), k5 = c('g'), e = (T || lock ? 0 : 1) + ve + c('e');
   const f = Math.min(14, n - e - one - k3 - lock + c('B') + c('K')), dop = form[0] === 'd', W = c('W'), J = c('J'), A = c('A'), B = c('B'), N = c('N'), frei = cups ? cups.split('').map(Number)  : dop ? (i >= 350 ? [2] : b ? [2, 3] : k > 5 ? [2, 3] : n > 9 ? [3, 4] : [3]) : (J || A || N) && k < 9 ? (T ? N ? [3, 4] : [4, 5, 6] : [3, 4]) : T ? (W ? [5, 6] : n < 10 ? [6, 7] : [7, 8]) : W ? (k < 2 ? [3] : [3, 4]) : k < 2 ? [5] : ch > 14 && k > 4 ? (n > 9 ? [3, 4, 5] : [3, 4]) : n > 9 ? [4, 5, 6] : [4, 5];
   return { s: FORM[form[0]], n, f, c: frei.map(x => x + (c('H') ? 1 : 0)).map(x => dop ? x + Math.ceil(b / 2) + Math.ceil(W / 2) : Math.min(9, x + b + W)), steel: c('H'), kette: c('X'), tunnel: c('K'), ziel: i < 500 || dop ? 0 : i >= 600 ? ZIEL3[k] : i >= 550 ? ZIEL2[k] : Math.max(ZIEL[k], ch === 50 ? .5 - k * .01 : 0), spin: c('U'), flow: c('R'), jar: J && J + 1, rail: A ? 4 : 0, deck: B, key: c('Y') && c('Y') + 1, magnet: N, voll: N && ch === 42 && k < 2, muster: Math.max(c('M'), f - 10), grow: W, erste: [9, 10, 12, 13, 14, 15, 15, 16, 16, 19][k], heim: dop, b, e, vf, ve, one, chain, flap: c('F'), order: c('Q'), twin: c('Z'), lock, k3, k5, hid: c('h') ? 3 + (k >> 1) + (n > 9 ? 2 : 0) + (ch > 14 ? 2 : 0) : 0, ice: c('i') ? 2 + (k > 5) : 0, streng: N && T, goal: GOAL[k] * Math.max(.12, 1 - .05 * (ch - 10)) * (k === 9 && ch > 14 ? 0 : 1), w: ch, h: TIPS[i + 1] || '', art: el, neu: true };
@@ -136,13 +156,13 @@ function plan2(i) {
 // Ab Level 251: Jeder Zug der Lösung geht immer gleich aus, die erste Farbe lässt nicht zu lange auf sich warten (erste),
 // und jede Drehröhre dreht sich im Lauf der Lösung mindestens einmal mit Wirkung (insgesamt mindestens zwei Drehungen)
 function fest(lv, p, v) {
-  if (!solve(lv, 1000, v * 1.5)) return null; const sol = solve(lv, 700, v * 1.5, null, true); if (!sol || sol.length > (p.f > 11 ? 56 : 46)) return null;
-  const g = make(lv), auf = new Set(), schloss = [], n = g.tr.n; let erste = 0, dreh = 0, hinten = 0, glas = 0, gleis = 0, stahl = new Set(), kett = 0, erstK = 0, mag = 0, ladung = 0, offen = 0; sol.forEach((t, k) => { if (t === n + 1) glas++; if (t === n + 2) gleis++; if (t === n + 3) { mag ||= g.done + 1; ladung++; if (!erste) erste = k + 2; } tap(g, t); while (!settled(g)) step(g, DS, (e, x, m) => { if (e === 'out' && schwer(g, m)) stahl.add(m); if (e === 'in' && g.flow[x] && g.tubes[x].length > 1) hinten++; if (e === 'key') offen = k + 1; if (e === 'kette') { kett = k + 1; erstK ||= k + 1; } if (e === 'turn') { auf.add(x); dreh++; } if (e === 'open') schloss.push([g.done, k]); if (e === 'lock' && !erste) erste = k + 1; }); });
+  if (!solve(lv, 1000, v * 1.5)) return null; const sol = solve(lv, 700, v * 1.5, null, true); if (!sol || sol.length > (p.wv ? 64 : p.f > 11 ? 56 : 46)) return null;
+  const g = make(lv), auf = new Set(), schloss = []; let erste = 0, dreh = 0, hinten = 0, glas = 0, gleis = 0, stahl = new Set(), kett = 0, erstK = 0, mag = 0, ladung = 0, offen = 0; sol.forEach((t, k) => { const n = g.tr.n, vs = g.hinten ? 1000 : 0; if (t === n + 1) glas++; if (t === n + 2) gleis++; if (t === n + 3) { mag ||= g.done + 1; ladung++; if (!erste) erste = k + 2; } tap(g, t); while (!settled(g)) step(g, DS, (e, x, m) => { if (e === 'out' && schwer(g, m)) stahl.add(m + vs * 64); if (e === 'in' && g.flow[x] && g.tubes[x].length > 1) hinten++; if (e === 'key') offen = k + 1; if (e === 'kette') { kett = k + 1; erstK ||= k + 1; } if (e === 'turn') { auf.add(x + vs); dreh++; } if (e === 'open') schloss.push([g.done, k]); if (e === 'lock' && !erste) erste = k + 1; }); });
   // Schlösser: das erste spätestens mit der dritten fertigen Farbe und vor zwei Dritteln der Züge, nach dem letzten bleiben noch mindestens zwei Farben
   if (p.grow && (schloss[0][0] > 3 || schloss[0][1] > sol.length * .66 || schloss.at(-1)[0] > p.f - 2)) return null;
   // Durchlaufröhre, Sammelglas und Abstellgleis müssen in der Lösung auch wirklich gebraucht werden
   if (stahl.size < (p.steel || 0)) return null;
-  if (p.kette && (erstK < 3 || erstK > sol.length * .6 || kett > sol.length * .8)) return null; // Ketten: nicht sofort, aber auch nicht erst zum Schluss offen
+  if (p.kette && !p.wv && (erstK < 3 || erstK > sol.length * .6 || kett > sol.length * .8)) return null; // Ketten: nicht sofort, aber auch nicht erst zum Schluss offen
   if (p.flow && !hinten || p.jar && !glas || p.rail && !gleis) return null;
   // Magnet: Er muss gebraucht werden (ohne freie Röhre: ohne ihn findet sich keine Lösung) und nicht erst ganz am Ende
   // Schlüssel: Der Bereich geht nicht sofort auf, aber spätestens nach 60 % der Züge
@@ -163,13 +183,13 @@ function frueh(lv) {
 function search(i, limit) {
   const p = i < 100 ? plan(i) : plan2(i), t0 = Date.now(); let t1 = t0, best = null, gap = 9;
   // Ab Level 501 lernt die Suche, bei wie vielen Plätzen der Testspieler dem Ziel am nächsten kommt
-  const f0 = p.f, lehre = {}, weit = () => Math.min(.35, Math.max(0, Date.now() - t0 - 90000) / 1e6); if (p.ziel) { const zu = p.heim ? Math.ceil(p.b / 2) + Math.ceil(p.grow / 2) : p.b + p.grow, von = zu + (p.heim ? 2 : 3), bis = Math.min(9, Math.max(...p.c)); for (let c = Math.min(von, bis); c <= bis; c++) lehre[c] = []; p.c = Object.keys(lehre).map(Number); }
+  const f0 = p.f, lehre = {}, weit = () => Math.min(.35, Math.max(0, Date.now() - t0 - 90000) / 1e6); if (p.ziel) { const zu = p.heim ? Math.ceil(p.b / 2) + Math.ceil(p.grow / 2) : p.b + p.grow, von = zu + (p.heim ? 2 : 3), bis = Math.min(9, Math.max(...p.c)); for (let c = Math.min(von, bis); c <= bis; c++) { lehre[c] = []; if (p.wv) lehre[c + 10] = []; } p.c = Object.keys(lehre).map(Number); }
   const platz = () => { if (!p.ziel || Math.random() < .15) return p.c[Math.random() * p.c.length | 0]; const w = c => { const a = lehre[c] || []; return a.length < 3 ? Math.random() * .1 : Math.abs(a.reduce((x, y) => x + y) / a.length - p.ziel); }; return p.c.slice().sort((a, b) => w(a) - w(b))[0]; };
   while (!best || Date.now() - t0 < limit) {
     // Findet sich nichts, wird eine Farbe weniger verwendet (bei vollen Brettern länger suchen)
     if (p.ziel) { if (!best && Date.now() - t1 > 45000) { t1 = Date.now(); p.f = p.f > f0 - 2 ? p.f - 1 : f0; for (const c in lehre) lehre[c] = []; } } // Farbzahl wechselt zwischen f0 und f0 - 2
     else if (!best && !p.streng && Date.now() - t1 > (p.chain === 3 ? 200000 : p.neu ? 60000 : p.art === 'voll' ? 90000 : 10000)) { t1 = Date.now(); if (i >= 400 && !p.weit) { p.weit = 1; p.c = p.c.map(x => x + 1); continue; } p.weit = 0; p.f--; if (i >= 400) { p.c = p.c.map(x => x - 1); continue; } if (p.art === 'voll') p.e = 0; if (p.neu) p.c = p.c.map(x => Math.max(p.heim ? 2 + Math.ceil(p.b / 2) + Math.ceil((p.grow || 0) / 2) : 3 + p.b + (p.grow || 0), x - 1)); p.hid = Math.min(p.hid, p.f * 3 - 2); }
-    let lv; try { lv = random({ ...p, c: platz() }); } catch { continue; }
+    let lv, wahl = platz(); try { lv = ziehe(p, wahl); } catch { continue; }
     // Mit verborgenen Röhren passt eine zufällige Reihenfolge selten: dann die Reihenfolge einer gefundenen Lösung vorgeben
     if (p.order && p.vf + p.ve + (p.grow || 0) + (p.deck || 0) + (p.tunnel || 0)) { delete lv.a; const s0 = solve(lv, 1500, Math.random() * 3); if (!s0) continue; const g = make(lv), a = []; for (const t of s0) { tap(g, t); while (!settled(g)) step(g, DS, (e, _, m) => { if (e === 'lock') a.push(m[0] & 15); }); } lv.a = a; }
     // Schlösser sollen früh aufgehen: Farben nehmen, die in einer gefundenen Lösung als erste fertig werden
@@ -182,18 +202,18 @@ function search(i, limit) {
     for (let v = 0; v < (p.neu ? 5 : p.art === 'voll' ? 4 : 1); v++) {
       const sol = i < 250 ? solve(lv, 1500, v * 1.5) : fest(lv, p, v); if (!sol || !robust(lv, sol, 40)) continue;
       if (p.ziel) { // erst grob, dann genau messen; bei zwei Magnetladungen zählt auch, wie es ohne die zweite läuft
-        const roh = mensch(lv, 10); (lehre[lv.c] ||= []).push(roh); if (Math.abs(roh - p.ziel) > .28 + weit() || quote(lv) < .6) break; let m = mensch(lv, 40); if (p.magnet > 1) m = Math.min(m, mensch(lv, 30, 1) + .15);
-        const g = Math.abs(m - p.ziel) + (m < (i < 550 ? .3 : i < 600 ? .26 : .24) ? 1 : 0); if (g < gap && g < (i < 600 ? .2 : .15) + weit() && robust(lv, sol, 250)) { gap = g; best = { ...lv, w: p.w, ...(p.h && { h: p.h }), sol, q: +m.toFixed(2) }; } break;
+        const roh = mensch(lv, 10); (lehre[p.wv ? wahl : lv.c] ||= []).push(roh); if (Math.abs(roh - p.ziel) > .28 + weit() || quote(lv) < .6) break; let m = mensch(lv, 40); if (p.magnet > 1) m = Math.min(m, mensch(lv, 30, 1) + .15);
+        const g = Math.abs(m - p.ziel) + (m < (i < 550 ? .3 : i < 600 ? .26 : .24) ? 1 : 0); if (g < gap && g < (i < 600 ? .2 : i < 650 ? .15 : .12) + weit() && robust(lv, sol, 250)) { gap = g; best = { ...lv, w: p.w, ...(p.h && { h: p.h }), sol, q: +m.toFixed(2) }; } break;
       }
       if (i >= 450 && quote(lv) < (i % 10 === 9 ? .6 : .8)) break;
       const q = luck(lv, 80), g = Math.abs(q - p.goal) - (p.neu ? (i % 10 < 5 ? .2 : .8) * traps(lv, sol) : 0) + (p.heim ? Math.max(0, sol.length - 42) * .015 : 0); if (g < gap && robust(lv, sol, 250)) { gap = g; best = { ...lv, w: p.w, ...(p.h && { h: p.h }), sol, q: +q.toFixed(2) }; } break;
     }
     if (best && gap < (p.ziel ? .05 : .04 + p.goal * .08)) break;
   }
-  return [i, best, p.ziel ? `${i + 1}: ${p.art}, ${p.f} Farben, ${best.c} Plätze, ${best.sol.length} Züge, Testspieler ${best.q} (Ziel ${p.ziel}), ${(Date.now() - t0) / 1000 | 0} s` : `${i + 1}: ${p.art}, ${p.s} ${p.n} Röhren, ${p.f} Farben, ${best.c} Plätze, ${best.sol.length} Züge, planlos ${(best.q * 100).toFixed(0)} % (Ziel ${(p.goal * 100).toFixed(0)})`];
+  return [i, best, p.ziel ? `${i + 1}: ${p.art}, ${new Set(alle(best).map(m => m & 15)).size} Farben, ${best.c} Plätze, ${best.sol.length} Züge, Testspieler ${best.q} (Ziel ${p.ziel}), ${(Date.now() - t0) / 1000 | 0} s` : `${i + 1}: ${p.art}, ${p.s} ${p.n} Röhren, ${p.f} Farben, ${best.c} Plätze, ${best.sol.length} Züge, planlos ${(best.q * 100).toFixed(0)} % (Ziel ${(p.goal * 100).toFixed(0)})`];
 }
 const HEAD = `// Erzeugt mit tools/gen.mjs. s Form, t Röhren (unten → oben; +16 verdeckt, +32 Eis), k Plätze, c Schalen, o Farbschloss, w Welt, h Hinweis,
-// v verborgen bis Farbe, r Einbahn, z Zwilling + 1, b Steine, a Abfolge der Farben, f Klappe, y Heimatringe der Farben, u Drehröhre, g gesperrte Schalen, e untere Röhren der Doppeldecker, m Farben, die den Magneten laden (0 = geladen), x Schlüsselmurmel [Röhre, Platz],
+// v verborgen bis Farbe, r Einbahn, z Zwilling + 1, b Steine, a Abfolge der Farben, f Klappe, y Heimatringe der Farben, u Drehröhre, g gesperrte Schalen, rs Rückseite des Wendebretts, mit [gemeinsame Farbe, Röhre hinten], e untere Röhren der Doppeldecker, m Farben, die den Magneten laden (0 = geladen), x Schlüsselmurmel [Röhre, Platz],
 // nach wartende Röhren im Glastunnel, i Stahlkugeln [Röhre, Platz], n Ketten [Röhre, Platz, Röhre, Platz], sol geprüfte Lösung (Röhrennummern), q Gewinnquote bei planlosem Tippen (ab 501: Anteil fertiger Farben des Testspielers mensch)
 export const LEVELS = [\n`;
 if (!isMainThread) parentPort.on('message', ([i, limit]) => parentPort.postMessage(search(i, limit)));
