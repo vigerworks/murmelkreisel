@@ -78,6 +78,7 @@ export function random(p) {
   for (;;) {
     const paare = p.nur ? [] : mix([[1, 11], [2, 12], [3, 13], [4, 14]]).slice(0, p.muster || 0).flat(), col = p.nur ? mix([...p.nur]) : mix([...paare, ...mix([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(c => !paare.includes(c))).slice(0, p.f - paare.length)]), bag = mix([...col.flatMap(c => [c, c, c, c]), ...(p.teil ? Array(p.teil[1]).fill(p.teil[0]) : [])]); // jede Farbe genau einmal
     const k = mix([...Array(p.k3 || 0).fill(3), ...Array(p.k5 || 0).fill(5), ...Array(p.n - (p.k3 || 0) - (p.k5 || 0)).fill(4)]), t = k.map(() => []), o = k.map(() => 0), order = mix(k.map((_, i) => i));
+    if (p.k5 && /quadrat|rechteck/.test(p.s) && track(p.s, p.n).tubes.some((r, i) => k[i] > 4 && Math.abs(r.x + r.dx * 3) < Math.abs(r.x) + 1)) continue; // lange Röhren im Innern lägen auf den Fortschrittsmulden
     const locks = order.filter(i => k[i] > 3).slice(0, p.lock || 0); locks.forEach((i, j) => o[i] = col[j]);
     const use = order.filter(i => !o[i]).slice(0, p.n - (p.lock || 0) - (p.e || 0)); const dk = mix(use.filter(i => k[i] === 4)).slice(0, p.deck || 0), unten = k.map(() => 0); for (const i of dk) unten[i] = bag.splice(0, 4); const folge = Array.from({ length: p.tunnel || 0 }, () => bag.splice(0, 4)); if ([...unten, ...folge].some(a => a && new Set(a).size < 3)) continue; if (dk.length < (p.deck || 0) || use.reduce((s, i) => s + k[i], 0) < bag.length) { if (++tight > 500) throw Error('zu wenig Platz'); continue; }
     for (let i = 0; bag.length; i++) { const a = t[use[i % use.length]]; if (a.length < k[use[i % use.length]]) a.push(bag.pop()); }
@@ -124,7 +125,8 @@ export function random(p) {
 // Wendebrett: v und h beschreiben Vorder- und Rückseite, dazu kommt eine Farbe, die auf beiden liegt (vorn ein bis drei Murmeln)
 export function wendebrett(v, h) {
   const bunt = mix([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), f = v.f + h.f + 1; if (f > 10) bunt.splice(R(10), 0, ...mix([11, 12, 13, 14]).slice(0, f - 10));
-  const c = bunt.pop(), da = v.teil || 1 + R(3), nv = bunt.splice(0, v.f), vorn = random({ ...v, nur: nv, teil: [c, da] }), rs = random({ ...h, nur: bunt.splice(0, h.f), teil: [c, 4 - da] });
+  const c = bunt.splice(bunt.findIndex(x => x > 4 && x < 11 && x !== 6), 1)[0], // nur Sorten ohne gestreiftes Gegenstück, nicht Weiß: Dort wäre das Goldband schlecht zu erkennen
+     da = v.teil || 1 + R(3), nv = bunt.splice(0, v.f), vorn = random({ ...v, nur: nv, teil: [c, da] }), rs = random({ ...h, nur: bunt.splice(0, h.f), teil: [c, 4 - da] });
   const r = mix(rs.t.map((_, i) => i)).find(i => !rs.t[i].length && !rs.v?.[i] && !rs.o?.[i] && (!rs.k || rs.k[i] > 3)); if (r === undefined) throw Error('kein Platz für die gemeinsame Farbe');
   return { ...vorn, rs, mit: [c, r] };
 }

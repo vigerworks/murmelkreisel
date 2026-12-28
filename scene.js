@@ -200,16 +200,16 @@ export function makeKit(renderer) {
     const k = new T.Group(), put = (geo, x, z, rx = 0, rz = 0) => { const o = new T.Mesh(geo, mat.schluessel); o.position.set(x, 0, z); o.rotation.set(rx, 0, rz); o.castShadow = true; k.add(o); };
     put(new T.TorusGeometry(.19, .065, 10, 24), 0, -.27, Math.PI / 2); put(new T.BoxGeometry(.11, .1, .56), 0, .18); put(new T.BoxGeometry(.2, .1, .09), .12, .28); put(new T.BoxGeometry(.2, .1, .09), .12, .42); k.position.y = .47; return k;
   }
-  // Wendebrett: Die Farbe, die auf beiden Seiten liegt, trägt zwei goldene Drehpfeile; in der Mitte bleibt Platz für das Symbol
-  const pfeil = new T.SpriteMaterial({ depthWrite: false, map: (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.lineCap = 'round';
-    for (const [f, b] of [['#241400', 23], ['#ffe27a', 9]]) for (const a of [0, Math.PI]) { x.strokeStyle = x.fillStyle = f; x.lineWidth = b; x.beginPath(); x.arc(64, 64, 44, a + .55, a + 2.45); x.stroke(); x.save(); x.translate(64, 64); x.rotate(a + 2.55); x.translate(44, 0); x.lineWidth = b * .7; x.lineJoin = 'round'; x.beginPath(); x.moveTo(-14, 0); x.lineTo(14, 0); x.lineTo(0, 18); x.closePath(); x.fill(); x.stroke(); x.restore(); }
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
-  })() });
-  function wende(b) { const s = new T.Sprite(pfeil); s.position.copy(up); s.scale.setScalar(.8); s.visible = !b.userData.hidden; b.add(s); b.userData.w = s; }
+  // Wendebrett: Die Farbe, die auf beiden Seiten liegt, hat ein geschwungenes Goldband mit Flitter im Glas (wie alte Lutz-Murmeln); es rollt mit
+  const goldMat = [], gold = f => goldMat[f] ||= glass(tex(canvas(512, 256, (g, w, h) => {
+    g.drawImage(ballMat[f].map.image, 0, 0, w, h); const y = x => h / 2 + Math.sin(x / w * Math.PI * 4) * h * .24; g.lineJoin = 'round';
+    for (const [c, b] of [['#fffaf0', 50], ['#6b3d00', 38], ['#d99a1c', 30]]) { g.strokeStyle = c; g.lineWidth = b; g.beginPath(); for (let x = -40; x <= w + 40; x += 6) g.lineTo(x, y(x)); g.stroke(); }
+    let q = 7; const z = () => (q = q * 16807 % 2147483647) / 2147483647; // immer dasselbe Muster
+    for (let k = 0; k < 520; k++) { const x = z() * w; g.fillStyle = ['#fff3b0', '#ffdf62', '#ffc727', '#a96a08'][z() * 4 | 0]; g.beginPath(); g.arc(x, y(x) + (z() - .5) * 23, 1.2 + z() * 2.4, 0, 7); g.fill(); }
+  })));
+  function wende(b) { b.userData.gold = gold(b.userData.f); look(b, b.userData.s.visible && !b.userData.hidden); }
   function look(g, symbols) {
-    const u = g.userData; u.m.material = u.hidden ? grey : ballMat[u.f];
-    if (u.w) u.w.visible = !u.hidden;
+    const u = g.userData; u.m.material = u.hidden ? grey : u.gold || ballMat[u.f];
     u.s.material = sym[u.hidden ? 15 : u.f]; u.s.visible = u.hidden || symbols; u.s.scale.setScalar(u.hidden ? .64 : .5);
   }
   function flat(geo, scale, ox) { // Holzmaserung von oben auflegen
