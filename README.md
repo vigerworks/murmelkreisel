@@ -29,9 +29,10 @@
 - Schlüsselmurmel: Liegt die Murmel mit dem goldenen Schlüssel frei, fliegt er los und öffnet einen abgeschlossenen Bereich aus zwei oder drei Röhren
 - Stahlkugel (Murmel im Stahlkorb, ab Level 501): braucht auf der Bahn zwei Schalen. In der zweiten liegt ihr Gegengewicht, bis sie die Bahn verlässt. Ist nur eine Schale frei, bleibt sie in ihrer Röhre
 - Kettenmurmeln (ab Level 551): Zwei Murmeln hängen zusammen und rollen erst, wenn beide ganz vorn liegen. Bis dahin rollt auch nichts auf sie. Dann springt die Kette für immer auf
-- Bahnformen: Oval, Kreis, Bohne, Acht, Doppelring, ab 551 auch Herz, Quadrat und Rechteck (die letzten beiden mit drei Reihen Röhren: oben, im Innern, unten)
+- Glastunnel (ab Level 601): Wartende Röhren am Brettrand. Ist eine Röhre fertig und liegt alles, nimmt die nächste genau ihren Platz ein
+- Bahnformen: Oval, Kreis, Bohne, Acht, Doppelring, ab 551 auch Herz, Quadrat und Rechteck (die letzten beiden mit drei Reihen Röhren: oben, im Innern, unten), ab 612 das Kleeblatt
 - Weltkarte: Ein Weg führt durch alle Welten, für jedes geschaffte Kapitel gibt es ein Andenken
-- 600 Level in 60 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine, Schatzinsel, Galaxie, Wolkenkratzer, Regenbogen, Goldener Palast, dann die Weltreise mit Ägypten, Venedig, Kenia, Indien, Island, Griechenland, Schottland, Mexiko, China, Brasilien
+- 650 Level in 65 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine, Schatzinsel, Galaxie, Wolkenkratzer, Regenbogen, Goldener Palast, dann die Weltreise mit Ägypten, Venedig, Kenia, Indien, Island, Griechenland, Schottland, Mexiko, China, Brasilien, Japan, Kanada, Australien, Türkei, Peru
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
@@ -55,7 +56,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 600 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 650 Level mit geprüfter Lösung (erzeugt) |
 | `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `karte.js` | Weltkarte mit Stationen und Andenken |

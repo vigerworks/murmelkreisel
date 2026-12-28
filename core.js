@@ -50,6 +50,12 @@ function herz(n) {
   const M0 = oben + 1.05, M1 = unten - 1.75; return { path: p => { const f = (p % 1) * N, i = Math.floor(f) % N, k = f - Math.floor(f), q = P[(i + 1) % N]; return [P[i][0] + (q[0] - P[i][0]) * k, P[i][1] + (q[1] - P[i][1]) * k, 0]; }, tubes, bowl: (k, all) => { const d = Math.min(1, (M1 - M0) / Math.max(1, all - 1)); return [(M0 + M1) / 2 + (k - (all - 1) / 2) * d, 0]; } };
 }
 const GLATT = 240;
+// Kleeblatt: Kreis mit vier runden Ausbuchtungen, längs etwas gestreckt; in jeder münden zwei Röhren
+function klee() {
+  const R = 2.75, A = .62, sx = 1.25, sz = .98, r = a => R - A * Math.cos(4 * a), w = [.5 - .27, .5 + .27].map(x => x * Math.PI / 2), T = [[w[0], 45], [w[1], 76]];
+  const tubes = [0, 1, 2, 3].flatMap(k => (k % 2 ? T.slice().reverse() : T).map(([a, f]) => { const b = k === 0 ? a : k === 1 ? Math.PI - a : k === 2 ? Math.PI + a : 2 * Math.PI - a; return [b / 2 / Math.PI, Math.sign(Math.sin(b)) * Math.sin(f * rad), Math.sign(Math.cos(b)) * Math.cos(f * rad)]; }));
+  return { path: p => { const a = p * 2 * Math.PI; return [Math.sin(a) * r(a) * sx, Math.cos(a) * r(a) * sz, 0]; }, tubes, bowl: (k, all) => { const a = k / all * 2 * Math.PI, d = all > 1 ? Math.min(1.25, .6 / Math.sin(Math.PI / Math.max(3, all))) : 0; return [Math.sin(a) * d * 1.15, Math.cos(a) * d]; } };
+}
 // Quadrat (Idee von Volker): drei Reihen Röhren, über der Bahn, im Innern und unter der Bahn. Die inneren hängen an der oberen Kante, darunter liegen die Mulden
 // Das Rechteck ist genauso hoch, aber breiter: gleiche Murmeln, mehr Luft zwischen den Röhren
 export const QUAD = 3.42, BREIT = 4.3;
@@ -63,7 +69,7 @@ function quadrat(n, F = QUAD) { // E halbe Höhe, F halbe Breite
   const tubes = [...lage(reihen[0]).map(z => [oben(z), -1, 0]), ...lage(reihen[1]).map(z => [oben(z), 1, 0]), ...lage(reihen[2]).map(z => [unten(z), 1, 0])];
   return { path: p => [...raw((p % 1) * len), 0], tubes, bowl: (k, all) => { const zeile = all > 8 ? Math.ceil(all / 2) : all, j = k % zeile, m = k < zeile ? zeile : all - zeile; return [E - .68 - (all > 8 ? k < zeile ? 1.09 : .38 : .6), (j - (m - 1) / 2) * Math.min(F > QUAD ? .95 : .78, (2 * F - 2.2) / Math.max(1, zeile - 1))]; } };
 }
-const SHAPES = { quadrat: n => quadrat(n), rechteck: n => quadrat(n, BREIT), herz, doppel, oval: n => oval(n), bohne: n => oval(n, 1.3), kreis, acht };
+const SHAPES = { klee, quadrat: n => quadrat(n), rechteck: n => quadrat(n, BREIT), herz, doppel, oval: n => oval(n), bohne: n => oval(n, 1.3), kreis, acht };
 
 const cache = {};
 export function track(shape, n) {
@@ -120,6 +126,7 @@ export function cup(g, i) { const C = g.cups.length / g.tr.rings; return [g.ph +
    x Schlüsselmurmel [Röhre, Platz von unten]: Liegt sie frei, öffnen sich alle Röhren mit v = 99 (abgeschlossener Bereich),
    i Stahlkugeln [[Röhre, Platz von unten], ...]: brauchen auf der Bahn zwei Schalen (nicht beim Doppelring, nicht mit Sammelglas oder Abstellgleis),
    n Kettenmurmeln [[Röhre, Platz, Röhre, Platz], ...]: je zwei verbundene Murmeln; keine von beiden rollt und auf keine rollt etwas, bis beide ganz vorn liegen (dann springt die Kette auf),
+   nach Glastunnel [[vier Murmeln], ...] (nicht beim Doppelring): wartende Röhren, die nächste zuerst. Ist eine Röhre fertig und liegt alles, nimmt die nächste ihren Platz ein,
    y Heimat der Farben beim Doppelring: Farbliste, gerade Stellen gehören zum ersten Ring, ungerade zum zweiten; nur dort wird eine Farbe fertig */
 export const STONE = -1;          // Stein in einer Schale; verschwindet mit einer fertigen Röhre
 export const barred = m => m <= -64 ? -m >> 6 : 0; // gesperrte Schale: Farbe, die sie öffnet
@@ -146,7 +153,7 @@ function bars(cups, lv, rings) {
 }
 export function make(lv, ph = 0) {
   let n = 0; const N = lv.t.length, z = () => Array(N).fill(0);
-  const tr = track(lv.s, N), g = { tr, cross: false, tausch: 0, via: z(), go: Array(tr.rings > 1 ? 2 * lv.c : lv.c).fill(0), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d || tr.rings > 1, dir: 1, veil: (lv.v || z()).slice(), up: z(), oneway: lv.r || z(), twin: lv.z || z(), order: lv.a || [], home: lv.y || [], flap: (lv.f || z()).slice(), spin: lv.u || z(), flow: lv.l || z(), glass: lv.j || 0, jar: [], jout: 0, jwait: 0, jin: [], log: [], rail: lv.p || 0, park: [], pin: [], pout: 0, sig: 0, abs: z(), due: z(), turn: 0, tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), deck: (lv.e || z()).map(a => a ? a.map(c => c + 64 * ++n) : null), load: lv.m || [], mag: (lv.m || []).filter(c => !c).length, arm: 0, lock: Array(N).fill(false), pend: z(), wait: z(), cups: bars(tr.rings > 1 ? [...stones({ c: lv.c, b: Math.ceil((lv.b || 0) / 2) }), ...stones({ c: lv.c, b: (lv.b || 0) >> 1 })] : stones(lv), lv, tr.rings), ph, done: 0, moves: 0 };
+  const tr = track(lv.s, N), g = { tr, cross: false, tausch: 0, via: z(), go: Array(tr.rings > 1 ? 2 * lv.c : lv.c).fill(0), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d || tr.rings > 1, dir: 1, veil: (lv.v || z()).slice(), up: z(), oneway: lv.r || z(), twin: lv.z || z(), order: lv.a || [], home: lv.y || [], flap: (lv.f || z()).slice(), spin: lv.u || z(), flow: lv.l || z(), glass: lv.j || 0, jar: [], jout: 0, jwait: 0, jin: [], log: [], rail: lv.p || 0, park: [], pin: [], pout: 0, sig: 0, abs: z(), due: z(), turn: 0, tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), deck: (lv.e || z()).map(a => a ? a.map(c => c + 64 * ++n) : null), nach: (lv.nach || []).map(a => a.map(c => c + 64 * ++n)), load: lv.m || [], mag: (lv.m || []).filter(c => !c).length, arm: 0, lock: Array(N).fill(false), pend: z(), wait: z(), cups: bars(tr.rings > 1 ? [...stones({ c: lv.c, b: Math.ceil((lv.b || 0) / 2) }), ...stones({ c: lv.c, b: (lv.b || 0) >> 1 })] : stones(lv), lv, tr.rings), ph, done: 0, moves: 0 };
   g.heavy = (lv.i || []).map(([t, j]) => id(g.tubes[t][j])); g.chains = (lv.n || []).map(([t, j, u, i], k) => [id(g.tubes[t][j]), id(g.tubes[u][i]), k + 1]); g.key = lv.x ? id(g.tubes[lv.x[0]][lv.x[1]]) : 0; for (let t = 0; t < N; t++) reveal(g, t); return g;
 }
 // Schlüssel: Liegt seine Murmel vorn in einer sichtbaren Röhre oder hat sie ihre Röhre verlassen, geht der Bereich auf
@@ -159,10 +166,10 @@ function schluessel(g, ev) {
 // einmal freigelegt bleibt sie also vorn, und der Zeitpunkt spielt keine Rolle. Ist eine der beiden schon fertig, geht die Kette auch auf
 function vorn(g, x) { // 0 nein, 1 liegt vorn, 2 nicht mehr im Spiel
   for (let t = 0; t < g.tr.n; t++) { const a = g.tubes[t], j = a.findIndex(m => id(m) === x); if (j >= 0) return +(!g.veil[t] && j === a.length - 1); }
-  return g.deck.some(a => a && a.some(m => id(m) === x)) ? 0 : 2;
+  return g.deck.some(a => a && a.some(m => id(m) === x)) || g.nach.some(a => a.some(m => id(m) === x)) ? 0 : 2;
 }
 function ketten(g, ev) { const auf = g.chains.filter(k => { const a = vorn(g, k[0]), b = vorn(g, k[1]); return a > 1 || b > 1 || a && b; }); if (auf.length) { g.chains = g.chains.filter(k => !auf.includes(k)); auf.forEach(k => ev?.('kette', k[2], k)); } }
-export const copy = g => ({ ...g, deck: g.deck.slice(), tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), veil: g.veil.slice(), up: g.up.slice(), flap: g.flap.slice(), due: g.due.slice(), via: g.via.slice(), go: g.go.slice(), jar: g.jar.slice(), jin: g.jin.slice(), park: g.park.slice(), pin: g.pin.slice(), abs: g.abs.slice(), log: g.log.slice(), cups: g.cups.slice() });
+export const copy = g => ({ ...g, deck: g.deck.slice(), nach: g.nach.slice(), tubes: g.tubes.map(a => a.slice()), lock: g.lock.slice(), pend: g.pend.slice(), wait: g.wait.slice(), veil: g.veil.slice(), up: g.up.slice(), flap: g.flap.slice(), due: g.due.slice(), via: g.via.slice(), go: g.go.slice(), jar: g.jar.slice(), jin: g.jin.slice(), park: g.park.slice(), pin: g.pin.slice(), abs: g.abs.slice(), log: g.log.slice(), cups: g.cups.slice() });
 const there = (g, t) => !g.lock[t] && !g.veil[t] && g.up[t] <= 0; // Röhre ist sichtbar und in Betrieb
 const whole = a => a.length === NEED && a.every(m => col(m) === col(a[0]));
 export const atHome = (g, t, c) => !g.home.length || g.home.indexOf(c) % 2 === (g.tr.tubes[t].ring ? 1 : 0);
@@ -204,7 +211,7 @@ export function tap(g, t, ev) {
 // Magnet: alle vier Murmeln einer Farbe von überall her holen, auch aus Eis, unter Klappen und aus unteren Röhren; die Farbe ist damit fertig
 function pull(g, c, ev) {
   const weg = [], ohne = a => a.filter(m => col(m) !== c || !weg.push(m));
-  g.tubes = g.tubes.map(ohne); g.deck = g.deck.map(a => { if (!a) return a; const b = ohne(a); return b.length ? b : null; }); g.jar = ohne(g.jar); g.park = ohne(g.park);
+  g.tubes = g.tubes.map(ohne); g.deck = g.deck.map(a => { if (!a) return a; const b = ohne(a); return b.length ? b : null; }); g.nach = g.nach.map(ohne).filter(a => a.length); g.jar = ohne(g.jar); g.park = ohne(g.park);
   g.cups = g.cups.map(m => m > 0 && col(m) === c ? (weg.push(m), 0) : m); weg.forEach(m => entlasten(g, m)); g.log = g.log.filter(i => !weg.some(m => id(m) === i));
   g.mag--; g.arm = 0; g.moves++; g.turn++; g.done++; ev?.('pull', c, weg); folgen(g, c, ev); g.tubes.forEach((_, t) => { if (there(g, t)) reveal(g, t, ev); }); finish(g, ev);
 }
@@ -290,6 +297,8 @@ export function step(g, ds, ev) {
     if (!g.pend.some(Boolean)) g.tausch = 0; const t = g.tausch ? -1 : g.pend.findIndex((p, k) => p && g.via[k] && full(g, k) && room(g, dest(g, k)) > 0);
     if (t >= 0 && still(g)) { const o = own(g, t) * H; for (const x of g.log) { const i = g.cups.findIndex((m, j) => j >= o && j < o + H && m > 0 && id(m) === x); if (i >= 0) { g.go[i] = 1; g.tausch = 1; break; } } }
   }
+  // Glastunnel: Die nächste Röhre rückt auf den Platz einer fertigen nach; ab da läuft es wie beim Doppeldecker
+  if (g.nach.length && !g.turn && calm(g)) { const t = g.lock.findIndex((l, t) => l && !g.deck[t]); if (t >= 0) { g.nach = g.nach.slice(); g.deck[t] = g.nach.shift(); ev?.('nach', t, g.deck[t]); } }
   if (g.deck.some(Boolean)) for (let t = 0; t < n; t++) if (ready(g, t) && (!g.lock[t] || !g.turn && calm(g))) { const voll = g.lock[t]; g.tubes[t] = g.deck[t].slice(); g.deck[t] = null; g.lock[t] = false; g.up[t] = RISE; reveal(g, t); ev?.('deck', t, voll); }
   if (g.key) schluessel(g, ev);
   if (two && !g.turn && calm(g)) { // alles steht: eine nach der anderen hinüberschicken, was auf dem angezeigten Ring gebraucht wird
@@ -309,8 +318,8 @@ const meets = (g, i, t) => g.tr.rings < 2 || (i < g.cups.length / 2) === !g.tr.t
 const wants = g => g.glass > g.jar.length && !g.jin.length && !g.jout && g.cups.some(m => m > 0); // Es kreist noch etwas, das ins Glas passt
 const still = g => !g.jout && !g.pout && !g.pin.length && !g.jin.length && !g.up.some(u => u > 0) && !g.cups.some((m, i) => m > 0 && (g.go[i] || g.tubes.some((_, t) => meets(g, i, t) && fits(g, t, col(m)))));
 const calm = g => !g.pend.some(Boolean) && still(g);
-export const settled = g => !g.turn && !g.tubes.some((_, t) => ready(g, t)) && !wants(g) && !g.go.some(Boolean) && calm(g) && rover(g) < 0;
-export const won = g => !g.jar.length && !g.deck.some(Boolean) && !g.park.length && !g.cups.some(m => m > 0) && g.tubes.every(a => !a.length);
+export const settled = g => !g.turn && !(g.nach.length && g.lock.some(Boolean)) && !g.tubes.some((_, t) => ready(g, t)) && !wants(g) && !g.go.some(Boolean) && calm(g) && rover(g) < 0;
+export const won = g => !g.jar.length && !g.deck.some(Boolean) && !g.nach.length && !g.park.length && !g.cups.some(m => m > 0) && g.tubes.every(a => !a.length);
 // Das Glas hilft nur weiter, wenn etwas daraus passt oder der Zug eine Klappe öffnet
 const jarHelps = g => canJar(g) && (g.flap.includes(2) || g.jar.some(m => g.tubes.some((_, t) => fits(g, t, col(m)))));
 const railHelps = g => g.park.length > 0 && canRail(g) && (g.flap.includes(2) || g.park.some(m => g.tubes.some((_, t) => fits(g, t, col(m)))));
@@ -319,7 +328,7 @@ const stuck = g => !won(g) && settled(g) && !(g.mag > 0 && g.tubes.some((a, t) =
 const turned = g => { const h = copy(g); h.cross = !h.cross; return h; };
 export const lost = g => stuck(g) && (g.tr.rings < 2 || stuck(turned(g)));
 // Sackgasse: Sind von hier aus nur noch wenige Stellungen erreichbar und keine davon ist gewonnen? Arbeitet in kleinen Schritten (yield), Ergebnis true oder false
-const bild = g => [g.dir, +g.cross, g.mag, g.arm, g.sig, g.flap.join(''), g.veil.join(), g.deck.map(a => a ? 1 : 0).join(''), g.tubes.map((a, t) => g.lock[t] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0) + 128 * kette(g, m)).join()).join('|'), g.cups.map((m, i) => m > 0 ? (g.tr.rings > 1 && i >= g.cups.length / 2 ? 100 : 0) + col(m) + (schwer(g, m) ? 64 : 0) : 0).sort().join(), g.jar.map(col).join(), g.park.map(col).join()].join('/');
+const bild = g => [g.dir, +g.cross, g.mag, g.arm, g.sig, g.flap.join(''), g.veil.join(), g.deck.map(a => a ? 1 : 0).join('') + g.nach.length, g.tubes.map((a, t) => g.lock[t] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0) + 128 * kette(g, m)).join()).join('|'), g.cups.map((m, i) => m > 0 ? (g.tr.rings > 1 && i >= g.cups.length / 2 ? 100 : 0) + col(m) + (schwer(g, m) ? 64 : 0) : 0).sort().join(), g.jar.map(col).join(), g.park.map(col).join()].join('/');
 export function* sackgasse(g0, max = 60) {
   const seen = new Set([bild(g0)]), todo = [g0]; while (todo.length) {
     const g = todo.pop(); for (let t = 0; t <= g.tr.n + 3; t++) if (canTap(g, t)) {

@@ -69,6 +69,11 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   g = make({ s: 'oval', c: 4, m: [0], n: [[0, 1, 1, 0]], t: [[1, 2], [3, 4], [5, 2], [6, 2], [7, 2], [8]] }, ph); tap(g, 9); tap(g, 2); rest(g); assert.equal(g.done, 1); assert.equal(g.chains.length, 0);
   // Wird eine Farbe samt Kettenmurmel fertig, geht die Kette auch auf
   g = make({ s: 'oval', c: 4, n: [[0, 0, 1, 0]], t: [[2, 2, 2], [3, 4], [5, 2], [6], [7], [8]] }, ph); tap(g, 2); rest(g); assert.equal(g.done, 1); assert.equal(g.chains.length, 0);
+  // Glastunnel: Die nächste Röhre nimmt genau den Platz der fertigen ein, aber erst, wenn alles liegt; gewonnen ist erst, wenn der Tunnel leer ist
+  g = make({ s: 'oval', c: 4, nach: [[1, 3, 3, 1], [1, 3, 3, 1]], t: [[2, 2, 2], [4, 2], [4, 4], [4], [], []] }, ph); { const wo = []; tap(g, 1); while (!settled(g)) step(g, DS, (e, t) => { if (e === 'nach') { wo.push(t); assert.equal(g.cups.some(m => m > 0 && (m & 15) === 2), false); } }); assert.deepEqual(wo, [0]); assert.equal(colors(g.tubes[0]), '1331'); assert.equal(g.lock[0], false); assert.equal(g.nach.length, 1); assert.equal(g.done, 1); assert.equal(won(g), false); }
+  tap(g, 2); tap(g, 3); rest(g); assert.equal(g.done, 2); assert.equal(g.nach.length, 0); assert.equal(g.tubes.filter(a => colors(a) === '1331').length, 2); assert.equal(canTap(g, 0), true);
+  // Der Magnet holt Murmeln auch aus dem Tunnel; dann rückt nichts nach, weil keine Röhre fertig ist
+  g = make({ s: 'oval', c: 4, m: [0], nach: [[1, 3, 3, 1]], t: [[1], [1], [3], [3], [], []] }, ph); tap(g, 9); tap(g, 0); rest(g); assert.equal(g.done, 1); assert.equal(g.nach.length, 1); assert.equal(colors(g.nach[0]), '33');
   // Doppelring: Die Weiche zeigt anfangs auf den ersten Ring (Röhren 0-3), umgestellt auf den zweiten (4-7)
   const dl = { s: 'doppel', c: 3, t: [[1, 2], [3, 1], [3, 1], [], [2], [3, 2], [1], []] };
   g = make(dl, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[3]), '2');

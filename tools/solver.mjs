@@ -1,7 +1,7 @@
 import { kette, schwer, track, tubeLen, atHome, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
 // Bewertung einer Stellung: fertige Farben, Murmeln auf der Bahn, Farbwechsel in den Röhren, Murmeln fern der Heimat
 const wert = g => g.done * 5 - (g.key ? 4 : 0) - g.chains.length * 1.5 - g.jar.length * .8 - g.park.length * .6 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
-const key = g => g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0) + 128 * kette(g, m)).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => (m & 15) + (schwer(g, m) ? 64 : 0)).sort().join() + '/' + g.veil.join() + g.flap.join('') + (g.rail ? '/' + g.sig + g.park.map(m => m & 15).join() : '') + (g.load.length ? '/' + g.mag + g.arm : '') + (g.deck.some(Boolean) ? '/' + g.deck.map(a => a ? a.length : 0).join('') : '') + (g.glass ? '/' + g.jar.map(m => m & 15).sort().join() : '');
+const key = g => g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0) + 128 * kette(g, m)).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => (m & 15) + (schwer(g, m) ? 64 : 0)).sort().join() + '/' + g.veil.join() + g.flap.join('') + (g.rail ? '/' + g.sig + g.park.map(m => m & 15).join() : '') + (g.load.length ? '/' + g.mag + g.arm : '') + (g.nach.length ? '/n' + g.nach.length : '') + (g.deck.some(Boolean) ? '/' + g.deck.map(a => a ? a.length : 0).join('') : '') + (g.glass ? '/' + g.jar.map(m => m & 15).sort().join() : '');
 // Gibt die Zugfolge zurück, null ohne Lösung; solve.all = true, wenn wirklich alles durchsucht wurde
 // noise > 0 mischt die Reihenfolge der Versuche und führt so zu anderen Lösungen
 // sicher = true lässt nur Züge zu, die zu jedem Zeitpunkt des Tippens dasselbe ergeben
@@ -70,14 +70,14 @@ const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i;
 // p: s Form, n Röhren, f Farben, c Schalen, e leere Röhren, k3/k5 Zahl kurzer und langer Röhren, hid, ice, lock, d,
 // vf/ve gefüllte und leere verborgene Röhren (ve zählt zu e), one Einbahnröhren, twin Zwillingspaare, b Steine,
 // chain Länge einer Kette verborgener Röhren (in vf enthalten), flap Klappenröhren, order feste Reihenfolge, spin Drehröhren, grow gesperrte Schalen, flow Durchlaufröhren, jar Plätze im Sammelglas, rail Plätze auf dem Abstellgleis, muster Paare aus einfarbiger und gestreifter Sorte,
-// key Röhren im abgeschlossenen Bereich (öffnet die Schlüsselmurmel), deck Doppeldecker (je vier Murmeln in der unteren Röhre), steel Stahlkugeln, kette Paare aus Kettenmurmeln, magnet Zahl der Magnetladungen (voll: die erste von Anfang an)
+// key Röhren im abgeschlossenen Bereich (öffnet die Schlüsselmurmel), deck Doppeldecker (je vier Murmeln in der unteren Röhre), steel Stahlkugeln, kette Paare aus Kettenmurmeln, tunnel wartende Röhren im Glastunnel, magnet Zahl der Magnetladungen (voll: die erste von Anfang an)
 export function random(p) {
   let tight = 0;
   for (;;) {
     const paare = mix([[1, 11], [2, 12], [3, 13], [4, 14]]).slice(0, p.muster || 0).flat(), col = mix([...paare, ...mix([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(c => !paare.includes(c))).slice(0, p.f - paare.length)]), bag = mix(col.flatMap(c => [c, c, c, c])); // jede Farbe genau einmal
     const k = mix([...Array(p.k3 || 0).fill(3), ...Array(p.k5 || 0).fill(5), ...Array(p.n - (p.k3 || 0) - (p.k5 || 0)).fill(4)]), t = k.map(() => []), o = k.map(() => 0), order = mix(k.map((_, i) => i));
     const locks = order.filter(i => k[i] > 3).slice(0, p.lock || 0); locks.forEach((i, j) => o[i] = col[j]);
-    const use = order.filter(i => !o[i]).slice(0, p.n - (p.lock || 0) - (p.e || 0)); const dk = mix(use.filter(i => k[i] === 4)).slice(0, p.deck || 0), unten = k.map(() => 0); for (const i of dk) unten[i] = bag.splice(0, 4); if (unten.some(a => a && new Set(a).size < 3)) continue; if (dk.length < (p.deck || 0) || use.reduce((s, i) => s + k[i], 0) < bag.length) { if (++tight > 500) throw Error('zu wenig Platz'); continue; }
+    const use = order.filter(i => !o[i]).slice(0, p.n - (p.lock || 0) - (p.e || 0)); const dk = mix(use.filter(i => k[i] === 4)).slice(0, p.deck || 0), unten = k.map(() => 0); for (const i of dk) unten[i] = bag.splice(0, 4); const folge = Array.from({ length: p.tunnel || 0 }, () => bag.splice(0, 4)); if ([...unten, ...folge].some(a => a && new Set(a).size < 3)) continue; if (dk.length < (p.deck || 0) || use.reduce((s, i) => s + k[i], 0) < bag.length) { if (++tight > 500) throw Error('zu wenig Platz'); continue; }
     for (let i = 0; bag.length; i++) { const a = t[use[i % use.length]]; if (a.length < k[use[i % use.length]]) a.push(bag.pop()); }
     if (t.some(a => a.length > 1 && new Set(a).size === 1)) continue;
     const v = k.map(() => 0), r = k.map(() => 0), z = k.map(() => 0), keys = mix([...col]), full4 = mix(use.filter(i => k[i] > 3 && t[i].length && !unten[i]));
@@ -105,7 +105,7 @@ export function random(p) {
     if (keys.length < (p.grow || 0)) { if (++tight > 500) throw Error('zu wenige Farben zum Freischalten'); continue; }
     const pos = f => mix(t.flatMap((a, i) => a.map((_, j) => [i, j]).filter(([i, j]) => f(j, a) && !(i === halter && j === stelle))));
     pos((j, a) => j < a.length - 1).slice(0, p.hid || 0).forEach(([i, j]) => t[i][j] |= HID); pos(() => true).filter(([i, j]) => !(t[i][j] & HID)).slice(0, p.ice || 0).forEach(([i, j]) => t[i][j] |= ICE);
-    if (p.hid) for (const a of unten) if (a) for (let j = 0; j < 3; j++) if (Math.random() < .4) a[j] |= HID;
+    if (p.hid) for (const a of [...unten, ...folge]) if (a) for (let j = 0; j < 3; j++) if (Math.random() < .4) a[j] |= HID;
     // Stahlkugeln: offen sichtbar, nicht ganz unten, jede in einer anderen Farbe und Röhre
     const stahl = []; if (p.steel) { for (const [i, j] of pos(j => j > 0)) if (stahl.length < p.steel && !(t[i][j] & (HID | ICE)) && !stahl.some(([a, b]) => a === i || (t[a][b] & 15) === t[i][j])) stahl.push([i, j]); if (stahl.length < p.steel) continue; }
     // Kettenmurmeln: offen sichtbar, je Röhre höchstens eine; die erste sperrt meist gleich ihre Röhre, die zweite liegt unter fremden Farben
@@ -115,7 +115,7 @@ export function random(p) {
       if (glied.length < p.kette) continue;
     }
     if (p.magnet && keys.length < p.magnet) continue;
-    const lv = { s: p.s, t, c: p.c }; if (p.deck) lv.e = unten; if (p.key) lv.x = [halter, stelle]; if (p.steel) lv.i = stahl; if (p.kette) lv.n = glied; if (p.magnet) lv.m = p.voll ? [0] : keys.splice(0, p.magnet); if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.rail) lv.p = p.rail; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
+    const lv = { s: p.s, t, c: p.c }; if (p.deck) lv.e = unten; if (p.tunnel) lv.nach = folge; if (p.key) lv.x = [halter, stelle]; if (p.steel) lv.i = stahl; if (p.kette) lv.n = glied; if (p.magnet) lv.m = p.voll ? [0] : keys.splice(0, p.magnet); if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.rail) lv.p = p.rail; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
   }
 }
 
@@ -125,7 +125,7 @@ export const quote = (lv, n = 20) => { let k = 0; for (let i = 0; i < n; i++) if
 // Spielt wie ein Mensch ohne langes Vorausrechnen: immer der Zug, der gerade am besten aussieht. Ergebnis: Anteil fertiger Farben im Schnitt.
 // Level, die Volker zu schwer waren, lagen alle unter .1; geschaffte meist über .17. ladungen begrenzt, wie oft der Magnet benutzt wird
 export function mensch(lv, n = 40, ladungen = 9) {
-  const f = [...lv.t, ...(lv.e || []).filter(Boolean)].flat().length / 4, w = wert; let d = 0; for (let r = 0; r < n; r++) {
+  const f = [...lv.t, ...(lv.e || []).filter(Boolean), ...(lv.nach || [])].flat().length / 4, w = wert; let d = 0; for (let r = 0; r < n; r++) {
     const g = make(lv, Math.random() * 20); let mag = 0; for (let k = 0; k < 110 && !won(g) && !lost(g); k++) {
       let b = null, bw = -1e9; const nimm = (h, m) => { const v = w(h) + m - (lost(h) ? 50 : 0) + Math.random() * 2.5; if (v > bw) { bw = v; b = h; } };
       for (let t = 0; t <= g.tr.n + 1; t++) if (t !== g.tr.n && canTap(g, t)) { const h = copy(g); tap(h, t); rest(h); nimm(h, 0); }
