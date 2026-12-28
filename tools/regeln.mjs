@@ -74,6 +74,10 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   tap(g, 2); tap(g, 3); rest(g); assert.equal(g.done, 2); assert.equal(g.nach.length, 0); assert.equal(g.tubes.filter(a => colors(a) === '1331').length, 2); assert.equal(canTap(g, 0), true);
   // Der Magnet holt Murmeln auch aus dem Tunnel; dann rückt nichts nach, weil keine Röhre fertig ist
   g = make({ s: 'oval', c: 4, m: [0], nach: [[1, 3, 3, 1]], t: [[1], [1], [3], [3], [], []] }, ph); tap(g, 9); tap(g, 0); rest(g); assert.equal(g.done, 1); assert.equal(g.nach.length, 1); assert.equal(colors(g.nach[0]), '33');
+  // Stahlkugel vorn in einer Dreiergruppe, drei Schalen (Level 640): Die ganze Gruppe zieht um, nichts bleibt liegen
+  g = make({ s: 'oval', c: 3, i: [[0, 3]], t: [[1, 2, 2, 2], [3], [4], [5], [6], []] }, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[0]), '1'); assert.equal(colors(g.tubes[5]), '222'); assert.equal(frei(g), 3);
+  // Ohne freie Röhre bleibt alles beim Alten, und nichts hängt
+  g = make({ s: 'oval', c: 3, i: [[0, 3]], t: [[1, 2, 2, 2], [3], [4], [5], [6], [7]] }, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[0]), '1222'); assert.equal(frei(g), 3);
   // Doppelring: Die Weiche zeigt anfangs auf den ersten Ring (Röhren 0-3), umgestellt auf den zweiten (4-7)
   const dl = { s: 'doppel', c: 3, t: [[1, 2], [3, 1], [3, 1], [], [2], [3, 2], [1], []] };
   g = make(dl, ph); tap(g, 0); rest(g); assert.equal(colors(g.tubes[3]), '2');

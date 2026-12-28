@@ -251,7 +251,9 @@ function rover(g) {
 // Bahn um ds (höchstens DS) weiterdrehen; meldet Ereignisse an die Grafik
 // Röhre muss den Rest behalten: kein Platz mehr. Beim Doppelring wartet sie, solange unterwegs noch etwas Platz macht
 // Eine Stahlkugel wartet auf zwei freie Schalen, solange noch etwas rollt, das Platz macht
-const zu = (g, t) => schwer(g, g.tubes[t].at(-1)) ? frei(g) < 2 && still(g) : g.tr.rings < 2 ? full(g) && !(g.abs[t] && g.pin.length) : !g.tausch && room(g, dest(g, t)) < 1 && still(g);
+// Ebenso wartet der Rest einer Gruppe, deren Stahlkugel schon rollt. Sonst bliebe er liegen und die Stahlkugel käme in dieselbe Röhre zurück (Volker, Level 640)
+const imZug = (g, t) => g.heavy.length > 0 && g.cups.some(m => schwer(g, m) && col(m) === col(g.tubes[t].at(-1)));
+const zu = (g, t) => schwer(g, g.tubes[t].at(-1)) ? frei(g) < 2 && still(g) : g.tr.rings < 2 ? full(g) && (!imZug(g, t) || still(g)) && !(g.abs[t] && g.pin.length) : !g.tausch && room(g, dest(g, t)) < 1 && still(g);
 export function step(g, ds, ev) {
   const { len, mouth, n } = g.tr, C = g.cups.length;
   const two = g.tr.rings > 1, H = two ? C / 2 : C;
