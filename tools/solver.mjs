@@ -99,7 +99,7 @@ export function random(p) {
       heim = []; for (let i = 0; i < p.f; i++) heim.push(seite[i % 2][i >> 1]);
     }
     if (p.twin) { // nur Nachbarn, deren Enden nah beieinander liegen
-      const T = track(p.s, p.n).tubes, end = i => [T[i].x + T[i].dx * tubeLen(k[i]), T[i].z + T[i].dz * tubeLen(k[i])], cand = []; for (const a of use) for (const b of use) if (a < b && a !== halter && b !== halter && !v[a] && !v[b] && !unten[a] && !unten[b] && Math.hypot(end(a)[0] - end(b)[0], end(a)[1] - end(b)[1]) < 3.3) cand.push([a, b]);
+      const T = track(p.s, p.n).tubes, end = i => [T[i].x + T[i].dx * tubeLen(k[i]), T[i].z + T[i].dz * tubeLen(k[i])], cand = []; for (const a of use) for (const b of use) if (a < b && (b === a + 1 || !/quadrat|rechteck/.test(p.s)) && a !== halter && b !== halter && !v[a] && !v[b] && !unten[a] && !unten[b] && Math.hypot(end(a)[0] - end(b)[0], end(a)[1] - end(b)[1]) < 3.3) cand.push([a, b]);
       let made = 0; for (const [a, b] of mix(cand)) if (made < p.twin && !z[a] && !z[b]) { z[a] = b + 1; z[b] = a + 1; made++; } if (made < p.twin) { if (++tight > 500) throw Error('keine Zwillinge möglich'); continue; }
     }
     const wi = k.map(() => 0); if (p.wippe) { // Nachbarn wie bei den Zwillingen, beide gefüllt

@@ -368,7 +368,8 @@ export function makeKit(renderer) {
     // Verbindungsstangen der Zwillinge und Steine auf der Bahn
     const rods = []; st.wippe.forEach((b, a) => { // Wippe: Balken auf einem Bock, an jedem Ende eine Lampe (grün: lässt sich kippen, rot: zu leicht)
       if (b - 1 <= a) return; const put = (geo, m) => { const o = new T.Mesh(geo, m); o.castShadow = true; g.add(o); return o; }, [p, q] = [a, b - 1].map(t => { const l = tubeLen(st.cap[t]) + .2 + (tr.tubes[t].x < 0 ? .22 : .5) * Math.max(0, tr.tubes[t].dx); return [tr.tubes[t].x + tr.tubes[t].dx * l, tr.tubes[t].z + tr.tubes[t].dz * l]; });
-      const bock = put(new T.CylinderGeometry(.1, .42, MY + .78, 4), mat.lamp); bock.position.set((p[0] + q[0]) / 2, MY / 2 + .39, (p[1] + q[1]) / 2); bock.rotation.y = Math.PI / 4;
+      const kurz = tr.tubes[a].x < 0 && tr.tubes[a].dx > .9; // im Innern von Quadrat und Rechteck nur ein kurzer Bock, sonst verdeckt er die Ablage
+      const bock = put(new T.CylinderGeometry(.1, kurz ? .2 : .42, kurz ? .3 : MY + .78, 4), mat.lamp); bock.position.set((p[0] + q[0]) / 2, kurz ? MY + .6 : MY / 2 + .39, (p[1] + q[1]) / 2); bock.rotation.y = Math.PI / 4;
       rods.push({ a, b: b - 1, wippe: true, m: put(new T.CylinderGeometry(.17, .17, 1, 16), mat.wippe), e: [0, 1].map(() => put(new T.SphereGeometry(.3, 20, 14), new T.MeshStandardMaterial({ roughness: .3 }))) });
     }); st.twin.forEach((b, a) => { if (b - 1 > a) { const m = new T.Mesh(new T.CylinderGeometry(.18, .18, 1, 16), mat.gold), e = [0, 1].map(() => { const k = new T.Mesh(new T.SphereGeometry(.3, 18, 12), mat.gold); k.castShadow = true; g.add(k); return k; }); m.castShadow = true; g.add(m); rods.push({ a, b: b - 1, m, e }); } });
     const stones = st.cups.map((m, i) => { if (m !== STONE) return null; const q = new T.Mesh(new T.IcosahedronGeometry(.47, 0), mat.rock); q.rotation.set(i, i * 2, 1); q.castShadow = true; g.add(q); return q; });
