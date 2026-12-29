@@ -1,6 +1,6 @@
 // 3D-Bausteine: Holz, Glas, Murmeln (aus Marble Attaq), Bahn und Röhren.
 import * as T from './three.module.min.js';
-import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR, BEREICH, QUAD, id } from './core.js';
+import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR, BEREICH, QUAD, id, muldenmass } from './core.js';
 export { T };
 
 export const BALL = .44;
@@ -254,7 +254,7 @@ export function makeKit(renderer) {
     if (tr.shape === 'acht') for (const s of [-1, 1]) { const o = slab(rr(3.25, 1.0, .49), .16 + H, mat[W.rim], .1); o.position.x = s * 3.92; g.add(o); }
     else if (tr.shape === 'quadrat' || tr.shape === 'rechteck') { const all = st.farben, h = all > 8 ? 1.4 : .8; const o = slab(rr(h, tr.shape === 'quadrat' ? 5.2 : 6.9, .38), .16 + H, mat[W.rim], .1); o.position.x = QUAD - .68 - .02 - h / 2; g.add(o); }
     else for (const ring of rings2) { const p = []; for (let i = 0; i < 140; i++) { const [x, z] = at(tr, i / 140 * tr.len, -.68, ring); p.push(new T.Vector2(x, -z)); } g.add(slab(new T.Shape(p), .16 + H, mat[W.rim], .1)); }
-    g.userData.bowl = (k, all) => { const [x, z] = tr.bowl(k, all); return [x, .23 + H + BALL * .8, z]; };
+    const mass = muldenmass(tr, st.farben); g.userData.mass = mass; g.userData.bowl = (k, all) => { const [x, z] = tr.bowl(k, all); return [x, .23 + H + BALL * .8 * mass, z]; };
     // Röhre: dreht sich um ihre Mündung. Gruppe p steht, Gruppe q kippt; in q zählt z von der Mündung nach außen
     const chev = new T.Shape(); [[-.16, .2], [.02, .2], [.2, 0], [.02, -.2], [-.16, -.2], [.02, 0]].forEach(([x, y], i) => i ? chev.lineTo(x, y) : chev.moveTo(x, y));
     const cg = new T.ShapeGeometry(chev), cm = new T.MeshBasicMaterial({ color: '#ffe2b0', transparent: true, opacity: .8 });
@@ -381,8 +381,8 @@ export function makeKit(renderer) {
       for (const v of [-1, 1]) { const d = new T.Mesh(new T.CylinderGeometry(.62, .68, .3, 32), mat.brass), e = new T.Mesh(new T.CylinderGeometry(.53, .53, .08, 32), mat.go), c = new T.Mesh(ag, new T.MeshBasicMaterial({ color: '#fff' })); d.position.set(0, .15, v * 2.05); e.position.set(0, .33, v * 2.05); d.castShadow = true; c.rotation.x = -Math.PI / 2; c.position.set(0, .385, v * 2.05); g.add(d, e, c); arrows.push(c); }
       const halo = new T.Mesh(new T.TorusGeometry(rad + .68, .085, 10, 72), new T.MeshBasicMaterial({ color: '#2be071' })); halo.rotation.x = Math.PI / 2; halo.position.y = H - .02; g.add(halo); sw = { arrows, halo, cx, k: 0 };
     }
-    const dimG = new T.CircleGeometry(.33, 28), dimR = new T.TorusGeometry(.34, .025, 6, 28), dim = (x, z, c) => { const d = new T.Mesh(dimG, c ? disc(c, .8) : mat.dark); d.rotation.x = -Math.PI / 2; d.position.set(x, .236 + H, z); d.receiveShadow = true; const o = new T.Mesh(dimR, mat.brass); o.rotation.x = Math.PI / 2; o.position.copy(d.position); g.add(d, o);
-      if (c && symbols) { const p = new T.Group(), s = new T.Sprite(sym[c]); s.scale.setScalar(.5); p.position.copy(d.position); p.add(s); g.add(p); } };
+    const dimG = new T.CircleGeometry(.33, 28), dimR = new T.TorusGeometry(.34, .025, 6, 28), dim = (x, z, c) => { const d = new T.Mesh(dimG, c ? disc(c, .8) : mat.dark); d.rotation.x = -Math.PI / 2; d.position.set(x, .236 + H, z); d.receiveShadow = true; d.scale.setScalar(mass); const o = new T.Mesh(dimR, mat.brass); o.scale.setScalar(mass); o.rotation.x = Math.PI / 2; o.position.copy(d.position); g.add(d, o);
+      if (c && symbols) { const p = new T.Group(), s = new T.Sprite(sym[c]); s.scale.setScalar(.5 * mass); p.position.copy(d.position); p.add(s); g.add(p); } };
     // Leuchtender Ring zeigt die Farbe, die als nächste fertig werden muss
     const next = new T.Mesh(new T.TorusGeometry(.4, .07, 10, 32), new T.MeshBasicMaterial({ color: '#fff3a0' })); next.rotation.x = Math.PI / 2; next.position.y = .27 + H; next.visible = false; g.add(next);
     Object.assign(g.userData, { tr, tunnel, mitte: TW / 2, hu: hu + TW / 2 + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, gewichte, next, sw, jar, rail, magnet }); return g;

@@ -119,7 +119,7 @@ function pose(dt) {
   const ra = board.userData.rail; if (ra) { const u = ra.userData, on = !!g.sig; u.k = Math.max(0, u.k - dt * 2.5); u.lamp.material.color.set(on ? '#ffd000' : g.park.length ? '#2ee06a' : '#5a5f66'); u.lamp.material.emissive.set(on ? '#c89600' : g.park.length ? '#0f9a3c' : '#000000'); u.glow.material.opacity = Math.max(u.k * .6, on ? (calm ? .5 : .42 + .18 * Math.sin(time * 6)) : 0); if (u.k <= 0) u.glow.material.color.set('#ffd000'); }
   const jr = board.userData.jar; if (jr) { jr.userData.tip += ((g.jout ? .35 : 0) - jr.userData.tip) * (1 - Math.exp(-dt * 12)); jr.rotation.x = 0; jr.children.forEach(c => { if (c !== jr.userData.glow) { c.userData.y0 ??= c.position.y; c.position.y = c.userData.y0 + c.position.z * jr.userData.tip * .5; } }); if (jr.userData.k > 0) { jr.userData.k = Math.max(0, jr.userData.k - dt * 2.5); jr.userData.glow.material.opacity = jr.userData.k * .6; } }
   for (let r = dt; r > 1e-6; r -= 1 / 120) roll(Math.min(r, 1 / 120));
-  const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(place0(g.order[g.done], g.done), board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(calm ? 1 : 1 + .09 * Math.sin(time * 5)); }
+  const nx = board.userData.next; nx.visible = g.done < g.order.length; if (nx.visible) { const [x, , z] = board.userData.bowl(place0(g.order[g.done], g.done), board.userData.colors); nx.position.x = x; nx.position.z = z; nx.scale.setScalar(board.userData.mass * (calm ? 1 : 1 + .09 * Math.sin(time * 5))); }
   if (g.key) for (const o of balls.values()) if (o.m.userData.key) { const k = o.m.userData.key; k.rotation.y = .6 - board.rotation.y; k.scale.setScalar(calm ? 1.3 : 1.3 + .1 * Math.sin(time * 3)); }
   const mg = board.userData.magnet; if (mg) { // geladen pulsiert er, scharf leuchtet er kräftig, leer wird er grau
     const u = mg.userData, on = g.mag > 0 || flying.length, puls = calm ? .5 : .5 + .5 * Math.sin(time * (g.arm ? 9 : 4)); u.hot += ((on ? 1 : 0) - u.hot) * (1 - Math.exp(-dt * 6)); u.k = Math.max(0, u.k - dt * 2.5);
@@ -143,9 +143,9 @@ function pose(dt) {
   for (const o of melting) { o.s -= dt * 2.2; o.m.scale.setScalar(Math.max(.01, o.s)); if (o.s <= 0) { o.m.parent?.remove(o.m); melting.delete(o); } }
   for (const o of balls.values()) { o.k = Math.min(1, o.k + dt / HOP); o.m.visible = o.cup >= 0 || !!o.jar || !!o.park || board.userData.tubes[o.t].userData.rise > 0; const q = target(o), e = (1 - o.k) ** 2; place(o.m, q.x + o.off.x * e, q.y + o.off.y * (1 - o.k * o.k), q.z + o.off.z * e); }
 }
-function grow(dt) { for (const f of trophies) if (f.k < 1) { f.wait -= dt; if (f.wait > 0) continue; f.k = Math.min(1, f.k + dt / .35); f.m.scale.setScalar(Math.max(.01, .78 * (1 + 2.2 * (f.k - 1) ** 3 + 1.2 * (f.k - 1) ** 2))); } }
+function grow(dt) { for (const f of trophies) if (f.k < 1) { f.wait -= dt; if (f.wait > 0) continue; f.k = Math.min(1, f.k + dt / .35); f.m.scale.setScalar(Math.max(.01, .78 * board.userData.mass * (1 + 2.2 * (f.k - 1) ** 3 + 1.2 * (f.k - 1) ** 2))); } }
 const place0 = (c, k) => g.home.length ? g.home.indexOf(c) : k; // Mulde: beim Doppelring die der Farbe
-function trophy(c, k, wait) { const b = kit.marble(c, save.sym), [x, y, z] = board.userData.bowl(k, board.userData.colors); b.position.set(x, y, z); b.scale.setScalar(wait ? .01 : .78); b.children.forEach(s => { if (s.isSprite) s.position.copy(upL); }); board.add(b); if (wait) trophies.push({ m: b, k: 0, wait }); }
+function trophy(c, k, wait) { const b = kit.marble(c, save.sym), [x, y, z] = board.userData.bowl(k, board.userData.colors); b.position.set(x, y, z); b.scale.setScalar(wait ? .01 : .78 * board.userData.mass); b.children.forEach(s => { if (s.isSprite) s.position.copy(upL); }); board.add(b); if (wait) trophies.push({ m: b, k: 0, wait }); }
 
 /* ---------- Ereignisse aus dem Spielkern ---------- */
 function event(e, t, m) {

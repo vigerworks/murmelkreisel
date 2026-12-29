@@ -3,6 +3,9 @@ export const NEED = 4, DS = .2;   // NEED: so viele Murmeln hat jede Farbe
 export const TIP = 3.8;           // so weit läuft die Bahn, bis eine angetippte Röhre gekippt ist
 export const HID = 16, ICE = 32;
 export const col = m => m & 15, id = m => m >> 6;
+export const PLATZ = .76;         // Abstand, den zwei Mulden der Ablage brauchen; darunter werden sie kleiner gezeichnet
+// Größe der Mulden und ihrer Murmeln (1 = normal), damit sich bei vielen Farben nichts überschneidet
+export const muldenmass = (tr, all) => { const P = Array.from({ length: all }, (_, k) => tr.bowl(k, all)); let d = PLATZ; P.forEach((a, i) => P.slice(0, i).forEach(b => { d = Math.min(d, Math.hypot(a[0] - b[0], a[1] - b[1])); })); return d / PLATZ; };
 export const EDGE = .62;          // Bahnmitte bis Röhrenmündung
 export const slot = (j, cap) => .52 + (cap - 1 - j) * .9, tubeLen = cap => slot(0, cap) + .56;
 
@@ -22,7 +25,7 @@ function oval(n, bend = 0) {
 function kreis(n) {
   const R = { 6: 2.2, 8: 2.5, 10: 3 }[n];
   const dir = a => { const sx = Math.sin(a) < 0 ? -1 : 1, sz = Math.cos(a) < 0 ? -1 : 1, near = Math.asin(Math.abs(Math.sin(a))) / rad, f = near > 45 ? 90 : Math.min(74, near + 50); return [sx * Math.sin(f * rad), f === 90 ? 0 : sz * Math.cos(f * rad)]; }; // zur Längsachse geneigt
-  return { path: p => [Math.sin(p * 2 * Math.PI) * R, Math.cos(p * 2 * Math.PI) * R, 0], tubes: Array.from({ length: n }, (_, i) => { const p = (i + .5) / n, a = p * 2 * Math.PI; return [p, ...dir(a)]; }), bowl: (k, all) => { const a = k / all * 2 * Math.PI, r = all > 1 ? Math.min(R - 1.25, .62 / Math.sin(Math.PI / Math.max(3, all))) : 0; return [Math.sin(a) * r, Math.cos(a) * r]; } };
+  return { path: p => [Math.sin(p * 2 * Math.PI) * R, Math.cos(p * 2 * Math.PI) * R, 0], tubes: Array.from({ length: n }, (_, i) => { const p = (i + .5) / n, a = p * 2 * Math.PI; return [p, ...dir(a)]; }), bowl: (k, all) => { const [a, r] = kranz(k, all, Math.min(R - 1.25, .62 / Math.sin(Math.PI / Math.max(3, all))), R - 1.06); return [Math.sin(a) * r, Math.cos(a) * r]; } };
 }
 function acht() { // liegende Acht, ein Ast läuft über eine Brücke
   const A = 6.4, B = 1.95, q = [.95, .45], lean = 40 * rad, t = [...q.slice().reverse(), ...q.map(a => Math.PI - a), ...q.slice().reverse().map(a => Math.PI + a), ...q.map(a => 2 * Math.PI - a)];
@@ -47,14 +50,23 @@ function herz(n) {
   const D = n === 8 ? 1.4 : 1.33, a = 60 * rad, sa = Math.sin(a), ca = Math.cos(a), oben = Math.min(...P.filter(p => Math.abs(p[1]) < .1).map(p => p[0])), unten = Math.max(...P.map(p => p[0]));
   const links = Array.from({ length: h }, (_, k) => { const w = HERZ[n] + (k - (h - 1) / 2) * D; let b = 0, bd = -99; P.forEach((p, i) => { const d = Math.abs(p[0] * ca + p[1] * sa - w), r = p[0] * sa - p[1] * ca; if (d < .03 && r > bd) { bd = r; b = i; } }); return [b / N, sa, -ca]; });
   const tubes = [...links.map(([p, x, z]) => [1 - p, x, -z]), ...links.slice().reverse()];
-  const M0 = oben + 1.05, M1 = unten - 1.75; return { path: p => { const f = (p % 1) * N, i = Math.floor(f) % N, k = f - Math.floor(f), q = P[(i + 1) % N]; return [P[i][0] + (q[0] - P[i][0]) * k, P[i][1] + (q[1] - P[i][1]) * k, 0]; }, tubes, bowl: (k, all) => { const d = Math.min(1, (M1 - M0) / Math.max(1, all - 1)); return [(M0 + M1) / 2 + (k - (all - 1) / 2) * d, 0]; } };
+  // Ablage: wenige Mulden in einer Spalte, viele in Reihen, die nach unten schmaler werden wie das Herz
+  const REIHEN = { 9: [4, 3, 2], 10: [4, 3, 2, 1], 11: [4, 4, 2, 1], 12: [4, 4, 3, 1], 13: [4, 4, 3, 2], 14: [4, 4, 3, 2, 1] };
+  const herzig = (k, all) => { const z = REIHEN[Math.max(9, all)]; let j = 0; while (k >= z[j]) k -= z[j++]; return [oben + 1.35 + j * .84, (k - (z[j] - 1) / 2) * .84]; };
+  const M0 = oben + 1.05, M1 = unten - 1.75; return { path: p => { const f = (p % 1) * N, i = Math.floor(f) % N, k = f - Math.floor(f), q = P[(i + 1) % N]; return [P[i][0] + (q[0] - P[i][0]) * k, P[i][1] + (q[1] - P[i][1]) * k, 0]; }, tubes, bowl: (k, all) => { const d = Math.min(1, (M1 - M0) / Math.max(1, all - 1)); if (d < PLATZ) return herzig(k, all); return [(M0 + M1) / 2 + (k - (all - 1) / 2) * d, 0]; } };
+}
+// Ablage im Kreis: Passen die Mulden nicht nebeneinander auf einen Ring (alt: Halbmesser), liegen einige in der Mitte. max: weiter nach außen geht es nicht
+function kranz(k, all, alt, max) {
+  if (all < 2 || 2 * alt * Math.sin(Math.PI / all) >= PLATZ) return [k / all * 2 * Math.PI, all > 1 ? alt : 0];
+  const innen = all < 10 ? 1 : all < 12 ? 2 : all < 14 ? 3 : 4, aus = all - innen, r = Math.min(max, .4 / Math.sin(Math.PI / aus));
+  return k < aus ? [k / aus * 2 * Math.PI, r] : [((k - aus) / innen + .5 / innen) * 2 * Math.PI, innen < 2 ? 0 : Math.max(.36, Math.min(r - .7, .4 / Math.sin(Math.PI / innen)))];
 }
 const GLATT = 240;
 // Kleeblatt: Kreis mit vier runden Ausbuchtungen, längs etwas gestreckt; in jeder münden zwei Röhren
 function klee() {
   const R = 2.75, A = .62, sx = 1.25, sz = .98, r = a => R - A * Math.cos(4 * a), w = [.5 - .27, .5 + .27].map(x => x * Math.PI / 2), T = [[w[0], 45], [w[1], 76]];
   const tubes = [0, 1, 2, 3].flatMap(k => (k % 2 ? T.slice().reverse() : T).map(([a, f]) => { const b = k === 0 ? a : k === 1 ? Math.PI - a : k === 2 ? Math.PI + a : 2 * Math.PI - a; return [b / 2 / Math.PI, Math.sign(Math.sin(b)) * Math.sin(f * rad), Math.sign(Math.cos(b)) * Math.cos(f * rad)]; }));
-  return { path: p => { const a = p * 2 * Math.PI; return [Math.sin(a) * r(a) * sx, Math.cos(a) * r(a) * sz, 0]; }, tubes, bowl: (k, all) => { const a = k / all * 2 * Math.PI, d = all > 1 ? Math.min(1.25, .6 / Math.sin(Math.PI / Math.max(3, all))) : 0; return [Math.sin(a) * d * 1.15, Math.cos(a) * d]; } };
+  return { path: p => { const a = p * 2 * Math.PI; return [Math.sin(a) * r(a) * sx, Math.cos(a) * r(a) * sz, 0]; }, tubes, bowl: (k, all) => { const [a, d] = kranz(k, all, Math.min(1.25, .6 / Math.sin(Math.PI / Math.max(3, all))), 1.27); return [Math.sin(a) * d * 1.15, Math.cos(a) * d]; } };
 }
 // Quadrat (Idee von Volker): drei Reihen Röhren, über der Bahn, im Innern und unter der Bahn. Die inneren hängen an der oberen Kante, darunter liegen die Mulden
 // Das Rechteck ist genauso hoch, aber breiter: gleiche Murmeln, mehr Luft zwischen den Röhren
