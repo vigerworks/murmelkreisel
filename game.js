@@ -194,8 +194,9 @@ function event(e, t, m) {
 /* ---------- Wendebrett ----------
    Der Spielkern hat die Rückseite schon übernommen. Das alte Brett kippt weg, das neue kommt von unten; so lange ruht die Bahn und Tippen zählt nicht */
 let dreh = null;
+let hinten = null; // Rückseite beim Umdrehen: Stellung, Zurück-Schritte bis dahin und ob gerade schon einmal „Neu“ gedrückt wurde
 function umdrehen(n) {
-  const alt = board, von = cam.position.clone(); g.won = g.won.map(w => ({ ...w, t: -1 })); such = {}; unsel(); glows.length = 0; board = null; build(g);
+  const alt = board, von = cam.position.clone(); g.won = g.won.map(w => ({ ...w, t: -1 })); hinten = { g: copy(g), hist: hist.slice(), neu: false }; such = {}; unsel(); glows.length = 0; board = null; build(g);
   dreh = { alt, von, nach: cam.position.clone(), k: 0, um: new T.Group() }; scene.add(dreh.um); dreh.um.add(alt, board); drehen(0); snd.lever();
   toast(`Umgedreht! ${n === 1 ? 'Eine Murmel' : n + ' Murmeln'} in ${NAMES[g.mit0]} ${n === 1 ? 'ist' : 'sind'} mitgekommen.`, 3200);
 }
@@ -233,7 +234,13 @@ function build(state) {
 }
 function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.traverse(o => { if (o.userData.level !== undefined) o.rotation.y = -o.userData.level - board.rotation.y; if (o.isSprite) { o.position.copy(upL); if (o.userData.turn) o.position.applyAxisAngle(Y, -o.userData.turn); } }); }
 addEventListener('resize', () => { if (board) { orient(); hud(); dirty = 3; } });
+// „Neu“: auf der Rückseite des Wendebretts zuerst nur diese Seite, direkt noch einmal gedrückt das ganze Level
+function neu() {
+  if (!hinten || g.hinten || !ALL[save.lvl - 1].rs || hinten.neu) return start(save.lvl);
+  $('veil').hidden = true; sel = -1; hist = hinten.hist.slice(); build(copy(hinten.g)); hinten.neu = true; hud(); snd.tick(); toast('Rückseite neu gestartet. Noch einmal „Neu“ führt zurück zur Vorderseite.', 4200);
+}
 function start(n) {
+  hinten = null;
   turns = 0; save.lvl = n; keep(); hist = []; sel = -1; const s = make(ALL[n - 1]); s.won = []; build(s);
   world(WORLDS[ALL[n - 1].w]);
   $('feuerwerk')?.remove(); $('veil').hidden = true; toast(ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
@@ -258,7 +265,7 @@ function pressMag() {
   if (!canTap(g, g.tr.n + 3)) { snd.nope(); glow('#ff3b2f'); const c = g.load.find(c => c && !g.won.some(w => w.c === c)); return toast(c ? `Der Magnet lädt sich auf, sobald ${NAMES[c]} fertig ist.` : 'Der Magnet ist verbraucht.', 2800); }
   tap(g, g.tr.n + 3); snd.lever(); toast(g.arm ? 'Tippe eine Röhre an: Alle vier Murmeln ihrer vordersten Farbe fliegen zum Magneten.' : 'Magnet aus.', 4000); dirty = 3;
 }
-function push() { const c = copy(g); c.arm = 0; c.pend.fill(0); c.abs.fill(0); c.jout = c.pout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }
+function push() { if (hinten) hinten.neu = false; const c = copy(g); c.arm = 0; c.pend.fill(0); c.abs.fill(0); c.jout = c.pout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
   if (dreh || wendet(g)) return; if (t === -2) return turn(); if (t === -3) return g.load.length ? pressMag() : g.rail ? pressRail() : pressJar();
   if (over || t < 0) return; snd.wake();
@@ -271,7 +278,7 @@ function press(t) {
   push(); toast('');
   tap(g, t); flash(t, '#12cfff'); if (navigator.vibrate) try { navigator.vibrate(8); } catch { } hud();
 }
-function undo() { if (!hist.length) return; toast(''); $('veil').hidden = true; const m = g.moves; build(hist.pop()); g.moves = m; hud(); snd.tick(); }
+function undo() { if (!hist.length) return; if (hinten) hinten.neu = false; toast(''); $('veil').hidden = true; const m = g.moves; build(hist.pop()); g.moves = m; hud(); snd.tick(); }
 const glows = [];
 function flash(t, color) { const w = board.userData.tubes[t].userData.glow; w.material.color.set(color); w.userData.k = 1; glows.push(w); dirty = 3; }
 
@@ -306,7 +313,7 @@ function finish() {
     card(`${k < 0 ? `<h2>${titel}</h2>` : `<div class="kopf voll"><span class="mund">${bild(k, 54)}</span><div><h2>${titel}</h2><p>Dein Andenken: ${ANDENKEN[k][0]}</p></div></div>`}${text}<p>${g.moves} Züge${probe ? '.' : rec ? (b ? ', neuer Bestwert!' : '.') : `, dein Bestwert ist ${b}.`}</p><div class="row"><button class="alt" data-a="again">Nochmal</button>${k < 0 ? '' : `<button class="${last ? 'go' : 'alt'}" data-a="karte">Weltkarte</button>`}${last ? '' : '<button class="go" data-a="next">Weiter</button>'}</div>`, a => { start(a === 'again' || last ? n : n === ALL.length ? LEVELS.length + 1 : n + 1); if (a === 'karte') atlas(); });
   } else {
     over = true; snd.nope();
-    card(`<h2>${g.tr.rings < 2 && full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? g.tr.rings > 1 ? 'Beide Ringe sind voll, auch die Weiche hilft nicht mehr.' : 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? start(save.lvl) : undo());
+    card(`<h2>${g.tr.rings < 2 && full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? g.tr.rings > 1 ? 'Beide Ringe sind voll, auch die Weiche hilft nicht mehr.' : 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? neu() : undo());
   }
 }
 function advance(dt) {
@@ -354,7 +361,7 @@ addEventListener('keydown', e => {
   else if ((e.key === ' ' || e.key === 'Enter') && sel >= 0 && e.target.tagName !== 'BUTTON') { press(sel); e.preventDefault(); }
   else if (e.key === 'z' || e.key === 'Backspace') undo(); else if (e.key === 'w') turn(); else if (e.key === 'g') g.load.length ? pressMag() : g.rail ? pressRail() : pressJar();
 });
-$('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = () => start(save.lvl);
+$('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = neu;
 // Offen ist ein Level, wenn das vorige gelöst ist; in den Einstellungen lassen sich alle öffnen
 const isOpen = n => save.all || n > LEVELS.length || n <= save.open || !!save.best[n - 1];
 const done = n => !!save.best[n] || n < save.open, KAP = Math.ceil(LEVELS.length / 10), REISE = 50; // REISE: erste Welt der Weltreise
