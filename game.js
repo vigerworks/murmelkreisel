@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES, COLORS, PLAIN } from './scene.js';
-import { DS, alle, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, wendet, barred, STONE, ICE, schwer, frei, gewicht, kette } from './core.js';
+import { DS, alle, umfaerben, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, wendet, barred, STONE, ICE, schwer, frei, gewicht, kette } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import { karte, bild, ANDENKEN } from './karte.js';
@@ -221,7 +221,7 @@ const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { 
 const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = g.flow[t] && !g.lock[t] ? .52 + (g.tubes[t].length - 1 - j) * .9 : slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
 function build(state) {
   gedreht(); if (board) { scene.remove(board); board.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
-  const ganz = ALL[save.lvl - 1], lv = ganz.rs && !state.hinten ? { ...ganz.rs, w: ganz.w } : ganz; g = state; g.mit0 = ganz.mit?.[0]; g.farben = alle(ganz).length / 4; /* beim Wendebrett beide Seiten, danach richtet sich die Ablage */ g.platz = (lv.nach || []).length; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; flying = []; ghosts = []; lower = g.deck.slice(); wagen = []; warten = []; over = false;
+  const ganz = bunt, lv = ganz.rs && !state.hinten ? { ...ganz.rs, w: ganz.w } : ganz; g = state; g.mit0 = ganz.mit?.[0]; g.farben = alle(ganz).length / 4; /* beim Wendebrett beide Seiten, danach richtet sich die Ablage */ g.platz = (lv.nach || []).length; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; flying = []; ghosts = []; lower = g.deck.slice(); wagen = []; warten = []; over = false;
   const colors = alle(ganz).length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z, g.home[k] || g.order[k]); }
   inTube = g.tubes.map(() => []);
   g.tubes.forEach((a, t) => a.forEach((m, j) => lay(m, t, j))); g.cups.forEach((m, i) => { if (m > 0) add(m).cup = i; });
@@ -236,12 +236,13 @@ function orient() { upL.copy(upW).applyAxisAngle(Y, -board.rotation.y); board.tr
 addEventListener('resize', () => { if (board) { orient(); hud(); dirty = 3; } });
 // „Neu“: auf der Rückseite des Wendebretts zuerst nur diese Seite, direkt noch einmal gedrückt das ganze Level
 function neu() {
-  if (!hinten || g.hinten || !ALL[save.lvl - 1].rs || hinten.neu) return start(save.lvl);
+  if (!hinten || g.hinten || !ALL[save.lvl - 1].rs || hinten.neu) return start(save.lvl, true);
   $('veil').hidden = true; sel = -1; hist = hinten.hist.slice(); build(copy(hinten.g)); hinten.neu = true; hud(); snd.tick(); toast('Rückseite neu gestartet. Noch einmal „Neu“ führt zurück zur Vorderseite.', 4200);
 }
-function start(n) {
+let bunt = null; // das laufende Level in seinen zufälligen Farben; „Neu“ behält sie, jeder andere Start mischt frisch
+function start(n, gleich) {
   hinten = null;
-  turns = 0; save.lvl = n; keep(); hist = []; sel = -1; const s = make(ALL[n - 1]); s.won = []; build(s);
+  turns = 0; save.lvl = n; keep(); hist = []; sel = -1; if (!gleich || !bunt) bunt = umfaerben(ALL[n - 1]); const s = make(bunt); s.won = []; build(s);
   world(WORLDS[ALL[n - 1].w]);
   $('feuerwerk')?.remove(); $('veil').hidden = true; toast(ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
 }

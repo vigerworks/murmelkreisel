@@ -141,6 +141,21 @@ function entlasten(g, m) { if (schwer(g, m)) { const j = g.cups.indexOf(-2 - g.h
 const RISE = 5;                   // so weit läuft die Bahn, bis eine verborgene Röhre hochgefahren ist
 // Alle Murmeln eines Levels, beim Wendebrett beide Seiten
 export const alle = lv => [...lv.t, ...(lv.e || []).filter(Boolean), ...(lv.nach || [])].flat().concat(lv.rs ? alle(lv.rs) : []);
+// Dasselbe Rätsel in zufälligen Farben. Wie leicht sich die Sorten unterscheiden lassen, bleibt gleich: Einfarbige bleiben einfarbig, Gestreifte gestreift
+// (11 bis 14 sind 1 bis 4 mit Streifen), und eine Farbe steht nur dann neben ihrer gestreiften Schwester, wenn das im Level schon so ist.
+// Die gemeinsame Farbe des Wendebretts bekommt nur Sorten, auf denen das Goldband gut zu sehen ist
+export function umfaerben(lv, zufall = Math.random) {
+  const mix = a => { for (let i = a.length; i > 1;) { const j = zufall() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const da = [...new Set(alle(lv).map(m => m & 15))], neu = {}, grund = mix([1, 2, 3, 4]), paar = da.filter(c => c > 10 && da.includes(c - 10));
+  for (const c of paar) { const n = grund.pop(); neu[c] = n + 10; neu[c - 10] = n; }
+  for (const c of da) if (c > 10 && !neu[c]) neu[c] = grund.pop() + 10;
+  const frei = mix([...grund, 5, 6, 7, 8, 9, 10]), nimm = ok => frei.splice(frei.findIndex(ok), 1)[0], c0 = lv.mit?.[0];
+  if (c0) neu[c0] = nimm(c => c > 4 && c !== 6);
+  for (const c of da) neu[c] ??= nimm(() => true);
+  const f = c => neu[c] ?? c, m = x => x & ~15 | f(x & 15), reihe = a => a && a.map(m); // 0 und 99 (Schlüsselbereich) sind keine Farben
+  const um = l => { const o = { ...l, t: l.t.map(reihe) }; for (const k of ['nach', 'e']) if (l[k]) o[k] = l[k].map(reihe); for (const k of ['o', 'v', 'a', 'y', 'g', 'm']) if (l[k]) o[k] = l[k].map(f); if (l.rs) o.rs = um(l.rs); if (l.mit) o.mit = [f(l.mit[0]), l.mit[1]]; return o; };
+  return um(lv);
+}
 export const top = a => a.length ? col(a[a.length - 1]) : 0;
 // Kettenmurmel: Nummer ihrer Kette (ab 1), solange diese noch hält, sonst 0
 export const kette = (g, m) => { if (!g.chains.length) return 0; const x = id(m), k = g.chains.find(k => k[0] === x || k[1] === x); return k ? k[2] : 0; };

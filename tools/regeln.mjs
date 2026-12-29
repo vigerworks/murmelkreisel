@@ -1,6 +1,6 @@
 // Regeltests an kleinen, von Hand gebauten Brettern
 import assert from 'node:assert/strict';
-import { alle, copy, frei, make, tap, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
+import { alle, umfaerben, copy, frei, make, tap, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
 const go = (lv, taps, ph = 0) => { const g = make({ s: 'oval', c: 5, ...lv }, ph); for (const t of taps) { assert.ok(tap(g, t), 'Zug ' + t); rest(g); } return g; }, colors = a => a.map(col).join('');
 for (let ph = 0; ph < 20; ph += 1.7) {
   let g = go({ t: [[1, 2], [], [], [3, 2], [], [1]] }, [0], ph); assert.equal(colors(g.tubes[3]), '322', 'passende vor leerer Röhre');
@@ -108,4 +108,13 @@ for (let ph = 0; ph < 12; ph += 1.7) {
   // Beide Röhren gleichzeitig getippt: dasselbe Ergebnis
   g = make(lv, ph); tap(g, 2); tap(g, 3); rest(g); assert.equal(g.tr.shape, 'quadrat'); assert.equal(colors(g.tubes[4]), '33');
 }
+// Umfärben: jede Musterlösung löst das Level auch in anderen Farben, Paare und gemeinsame Farbe bleiben erkennbar
+const { LEVELS } = await import('../levels.js');
+LEVELS.forEach((lv, i) => {
+  for (let r = 0; r < 3; r++) {
+    const u = umfaerben(lv), art = l => { const f = [...new Set(alle(l).map(m => m & 15))]; return [f.length, f.filter(c => c > 10).length, f.filter(c => c > 10 && f.includes(c - 10)).length].join(); };
+    assert.equal(art(u), art(lv), 'Level ' + (i + 1)); assert.ok(alle(u).every(m => (m & 15) > 0 && (m & 15) < 15)); if (u.mit) assert.ok(u.mit[0] > 4 && u.mit[0] < 11 && u.mit[0] !== 6);
+    const g = make(u); for (const t of lv.sol) { assert.ok(tap(g, t), 'Level ' + (i + 1)); rest(g); } assert.ok(won(g), 'Level ' + (i + 1));
+  }
+});
 console.log('Regeln in Ordnung');
