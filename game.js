@@ -221,7 +221,7 @@ const add = m => { const b = kit.marble(m, save.sym); board.add(b); const o = { 
 const lay = (m, t, j) => { const o = add(m); o.t = t; o.d = g.flow[t] && !g.lock[t] ? .52 + (g.tubes[t].length - 1 - j) * .9 : slot(j, g.cap[t]); const i = o.m.userData.ice; if (i) i.rotation.y = Math.atan2(g.tr.tubes[t].dx, g.tr.tubes[t].dz); inTube[t].push(o); };
 function build(state) {
   gedreht(); if (board) { scene.remove(board); board.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
-  const ganz = ALL[save.lvl - 1], lv = ganz.rs && !state.hinten ? { ...ganz.rs, w: ganz.w } : ganz; g = state; g.mit0 = ganz.mit?.[0]; g.platz = (lv.nach || []).length; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; flying = []; ghosts = []; lower = g.deck.slice(); wagen = []; warten = []; over = false;
+  const ganz = ALL[save.lvl - 1], lv = ganz.rs && !state.hinten ? { ...ganz.rs, w: ganz.w } : ganz; g = state; g.mit0 = ganz.mit?.[0]; g.farben = alle(ganz).length / 4; /* beim Wendebrett beide Seiten, danach richtet sich die Ablage */ g.platz = (lv.nach || []).length; board = kit.table(g, WORLDS[lv.w], save.sym); melting.clear(); scene.add(board); balls = new Map(); trophies = []; flying = []; ghosts = []; lower = g.deck.slice(); wagen = []; warten = []; over = false;
   const colors = alle(ganz).length / 4; board.userData.colors = colors; for (let k = 0; k < colors; k++) { const [x, , z] = board.userData.bowl(k, colors); board.userData.dim(x, z, g.home[k] || g.order[k]); }
   inTube = g.tubes.map(() => []);
   g.tubes.forEach((a, t) => a.forEach((m, j) => lay(m, t, j))); g.cups.forEach((m, i) => { if (m > 0) add(m).cup = i; });

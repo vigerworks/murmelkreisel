@@ -189,7 +189,7 @@ export function makeKit(renderer) {
   function reifen(b, nr) { const o = new T.Mesh(schelle, metall[(nr - 1) % 3]); o.position.y = .1; o.castShadow = true; b.add(o); b.userData.reif = o; }
   function chain(nr) { const o = new T.InstancedMesh(glied, metall[(nr - 1) % 3], GLIEDER); o.castShadow = true; o.frustumCulled = false; o.count = 0; return o; }
   function strecke(o, a, b, k) { // k: 0 gespannt, 0..1 springt auseinander
-    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, r0 = BALL + .12, n = Math.min(GLIEDER, Math.max(2, Math.round((l - 2 * r0) / .28))), w = Math.atan2(-dz, dx);
+    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, r0 = BALL - .06, n = Math.min(GLIEDER, Math.max(2, Math.round((l - 2 * r0) / .28))), w = Math.atan2(-dz, dx);
     o.count = n; for (let i = 0; i < n; i++) {
       const q = (r0 + (l - 2 * r0) * (i + .5) / n) / l, z = Math.sin(i * 12.9898) * 43758.5453, u = (z - Math.floor(z) - .5) * 2, bg = Math.sin(q * Math.PI) ** .7 * .62; hilf.position.set(a.x + dx * q - dz / l * (u * k * 1.6 + bg), a.y + (b.y - a.y) * q + .5 + Math.sin(q * Math.PI) * .3 + Math.sin(k * Math.PI) * (.8 + u * .5), a.z + dz * q + dx / l * (u * k * 1.6 + bg));
       hilf.rotation.set(0, w + u * k * 5, 0); hilf.rotateX((i % 2 ? .35 : 1.25) + k * u * 6); hilf.scale.setScalar(Math.max(.01, 1 - k * k)); hilf.updateMatrix(); o.setMatrixAt(i, hilf.matrix);
@@ -252,7 +252,7 @@ export function makeKit(renderer) {
     const rings2 = tr.rings > 1 ? [0, 1] : [0]; for (const k of rings2) g.add(groove(tr, W.groove, k, !!(st.glass || st.rail)));
     // Mittelinsel mit einer Mulde je Farbe
     if (tr.shape === 'acht') for (const s of [-1, 1]) { const o = slab(rr(3.25, 1.0, .49), .16 + H, mat[W.rim], .1); o.position.x = s * 3.92; g.add(o); }
-    else if (tr.shape === 'quadrat' || tr.shape === 'rechteck') { const all = [...st.tubes, ...st.deck.map(a => a || []), ...st.nach].flat().length / 4 + (st.done || 0), h = all > 8 ? 1.4 : .8; const o = slab(rr(h, tr.shape === 'quadrat' ? 5.2 : 6.9, .38), .16 + H, mat[W.rim], .1); o.position.x = QUAD - .68 - .02 - h / 2; g.add(o); }
+    else if (tr.shape === 'quadrat' || tr.shape === 'rechteck') { const all = st.farben, h = all > 8 ? 1.4 : .8; const o = slab(rr(h, tr.shape === 'quadrat' ? 5.2 : 6.9, .38), .16 + H, mat[W.rim], .1); o.position.x = QUAD - .68 - .02 - h / 2; g.add(o); }
     else for (const ring of rings2) { const p = []; for (let i = 0; i < 140; i++) { const [x, z] = at(tr, i / 140 * tr.len, -.68, ring); p.push(new T.Vector2(x, -z)); } g.add(slab(new T.Shape(p), .16 + H, mat[W.rim], .1)); }
     g.userData.bowl = (k, all) => { const [x, z] = tr.bowl(k, all); return [x, .23 + H + BALL * .8, z]; };
     // Röhre: dreht sich um ihre Mündung. Gruppe p steht, Gruppe q kippt; in q zählt z von der Mündung nach außen
