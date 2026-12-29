@@ -140,7 +140,7 @@ export function cup(g, i) { const C = g.cups.length / g.tr.rings; return [g.ph +
    i Stahlkugeln [[Röhre, Platz von unten], ...]: brauchen auf der Bahn zwei Schalen (nicht beim Doppelring, nicht mit Sammelglas oder Abstellgleis),
    n Kettenmurmeln [[Röhre, Platz, Röhre, Platz], ...]: je zwei verbundene Murmeln; keine von beiden rollt und auf keine rollt etwas, bis beide ganz vorn liegen (dann springt die Kette auf),
    nach Glastunnel [[vier Murmeln], ...] (nicht beim Doppelring): wartende Röhren, die nächste zuerst. Ist eine Röhre fertig und liegt alles, nimmt die nächste ihren Platz ein,
-   wi Wippe (Nummer der Partnerröhre + 1): Nur die Seite mit mehr Gewicht lässt sich kippen, bei Gleichstand beide; hineinrollen dürfen Murmeln überall. Eine Stahlkugel wiegt doppelt.
+   wi Wippe (Nummer der Partnerröhre + 1): Nur die Seite mit mehr Gewicht lässt sich kippen, bei Gleichstand beide; die leichtere nur, wenn ihre vorderste Murmel direkt zu einer gleichfarbigen kann oder sonst nichts mehr geht; hineinrollen dürfen Murmeln überall. Eine Stahlkugel wiegt doppelt.
      Gekippt wird erst, wenn alles liegt. Ist eine Seite fertig, rastet die Wippe ein und die andere ist frei,
    rs Wendebrett: Rückseite als vollständiges Level (eigene Form, Röhren, Schalen und Elemente). mit [Farbe, Röhre hinten]: Diese eine Farbe liegt auf beiden Seiten.
      Sind alle anderen Farben der Vorderseite fertig und liegt alles, dreht sich das Brett; ihre Murmeln von vorn liegen dann in der genannten, sonst leeren Röhre,
@@ -237,8 +237,13 @@ export const blocked = (g, t) => g.tr.rings < 2 ? full(g) : room(g, +g.cross) < 
 // Wippe: 1 schwerere Seite, -1 leichtere, 0 Gleichstand oder eingerastet
 const last = (g, t) => g.tubes[t].reduce((s, m) => s + (schwer(g, m) ? 2 : 1), 0);
 export const neigung = (g, t) => { const p = g.wippe[t] - 1; return p < 0 || g.lock[t] || g.lock[p] ? 0 : Math.sign(last(g, t) - last(g, p)); };
+// Gesperrt ist nur die leichtere Seite, und auch die nicht, wenn ihre vorderste Murmel gleich zu einer gleichfarbigen rollen kann oder wenn sich sonst keine Röhre mehr kippen lässt.
+// (Geändert nach Volkers Bild zu Level 702: Ohne diese Ausnahmen war die Wippe oft der einzige Grund, warum nichts mehr ging)
+const zuLeicht = (g, t) => neigung(g, t) < 0 && !(g.tubes[t].length && g.tubes.some((a, u) => u !== t && fits(g, u, col(g.tubes[t].at(-1))) && (a.length || g.only[u])));
+export const gesperrt = (g, t) => g.wippe[t] > 0 && zuLeicht(g, t) && g.tubes.some((_, u) => u !== t && kippbar(g, u) && !(g.wippe[u] && zuLeicht(g, u)));
 export const ruht = g => !g.turn && calm(g);
-const tips = (g, t) => !(g.wippe[t] && neigung(g, t) < 0) && there(g, t) && g.flap[t] !== 2 && !waits(g, t) && !g.pend[t] && !g.due[t] && run(g.tubes[t], g) > 0 && !(schwer(g, g.tubes[t].at(-1)) && frei(g) < 2);
+const kippbar = (g, t) => there(g, t) && g.flap[t] !== 2 && !waits(g, t) && !g.pend[t] && !g.due[t] && run(g.tubes[t], g) > 0 && !(schwer(g, g.tubes[t].at(-1)) && frei(g) < 2);
+const tips = (g, t) => kippbar(g, t) && !gesperrt(g, t);
 const pair = (g, t) => g.twin[t] ? [t, g.twin[t] - 1] : [t]; // Zwillinge kippen gemeinsam
 export const canJar = g => g.jar.length > 0 && !g.jout && !g.jin.length && g.cups.some(m => !m); // Glas kippen: so viele Murmeln, wie Schalen frei sind, die ältesten zuerst
 // Abstellgleis: leer lässt sich das Signal jederzeit schalten, besetzt braucht die Rückfahrt eine freie Schale

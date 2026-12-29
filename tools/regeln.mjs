@@ -97,13 +97,17 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   // Heimat: vier gleiche schließen nur auf dem richtigen Ring (Farbe 1 gehört auf den zweiten) und lassen sich sonst weiterkippen
   g = make({ s: 'doppel', c: 5, y: [2, 1], t: [[2, 1], [1, 1, 1], [2, 2, 2], [], [], [], [], []] }, ph); tap(g, 0); rest(g); assert.equal(g.done, 0); tap(g, 8); assert.ok(tap(g, 1)); rest(g); assert.equal(g.done, 1);
 }
-// Wippe: Röhre 0 (3 Murmeln) ist schwerer als Röhre 1 (2); nur sie kippt. Danach ist die andere Seite schwerer
+// Wippe: Röhre 0 (3 Murmeln) ist schwerer als Röhre 1 (2, vorn eine 3 ohne Ziel); nur sie kippt. Danach ist die andere Seite schwerer
 for (let ph = 0; ph < 12; ph += 1.7) {
-  const lv = { s: 'oval', c: 4, wi: [2, 1, 0, 0, 0, 0], t: [[1, 2, 2], [2, 1], [1], [1, 2], [], []] }; let g = make(lv, ph);
+  const lv = { s: 'oval', c: 4, wi: [2, 1, 0, 0, 0, 0], t: [[1, 2, 2], [2, 3], [1], [1, 3, 3, 2], [], [3]].map((a, i) => i === 5 ? [] : a) }; let g = make(lv, ph);
   assert.equal(neigung(g, 0), 1); assert.equal(neigung(g, 1), -1); assert.ok(!canTap(g, 1)); assert.ok(tap(g, 0)); assert.ok(!canTap(g, 0) && !canTap(g, 1), 'erst wenn alles liegt'); rest(g);
-  assert.equal(g.tubes[0].length, 1); assert.equal(neigung(g, 1), 1); assert.ok(!canTap(g, 0) && canTap(g, 1));
+  assert.equal(g.tubes[0].length, 1); assert.equal(neigung(g, 1), 1); assert.ok(canTap(g, 1));
   g = make({ ...lv, t: [[1, 2], [2, 1], [1], [1, 2, 2], [], []] }, ph); assert.equal(neigung(g, 0), 0); assert.ok(canTap(g, 0) && canTap(g, 1));
   g = make({ ...lv, t: [[1, 2], [2, 1], [1], [1, 2, 2], [], []], i: [[0, 1]] }, ph); assert.equal(neigung(g, 0), 1, 'Stahlkugel wiegt doppelt');
+  // Leichtere Seite: frei, wenn ihre vorderste Murmel direkt zu einer gleichfarbigen kann oder wenn sonst nichts mehr geht
+  g = make({ ...lv, t: [[1, 2, 3], [3, 2], [4, 2], [1, 4], [], []] }, ph); assert.equal(neigung(g, 1), -1); assert.ok(canTap(g, 1)); assert.ok(tap(g, 1)); rest(g); assert.equal(colors(g.tubes[2]), '422');
+  g = make({ s: 'oval', c: 4, wi: [2, 1, 0, 0, 0, 0], n: [[0, 2, 2, 0]], t: [[1, 1, 3], [3, 2], [4, 1], [], [], []] }, ph); assert.equal(canTap(g, 0), false); assert.equal(canTap(g, 1), false); assert.ok(canTap(g, 2));
+  g = make({ s: 'oval', c: 4, wi: [2, 1, 0, 0, 0, 0], n: [[0, 2, 1, 0]], t: [[1, 1, 3], [3, 2], [], [], [], []] }, ph); assert.ok(canTap(g, 1), 'gibt nach');
   g = make(lv, ph); g.lock[0] = true; assert.equal(neigung(g, 1), 0, 'eingerastet');
 }
 // Wendebrett: Vorn sind 1 und 2 fertig, dann dreht es sich; die beiden 3er von vorn liegen hinten in Röhre 4, Zähler und fertige Farben bleiben

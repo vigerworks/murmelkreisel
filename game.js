@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES, COLORS, PLAIN } from './scene.js';
-import { DS, neigung, ruht, alle, umfaerben, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, wendet, barred, STONE, ICE, schwer, frei, gewicht, kette } from './core.js';
+import { DS, neigung, gesperrt, ruht, alle, umfaerben, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, wendet, barred, STONE, ICE, schwer, frei, gewicht, kette } from './core.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import { karte, bild, ANDENKEN } from './karte.js';
@@ -136,8 +136,8 @@ function pose(dt) {
   }
   for (let i = ghosts.length - 1; i >= 0; i--) { const f = ghosts[i]; f.k += dt / .6; const k = Math.min(1, f.k); f.o.position.y = f.y + k * k * 5; f.o.scale.setScalar(Math.max(.01, 1 - k * k)); if (k >= 1) { f.o.parent?.remove(f.o); ghosts.splice(i, 1); } }
   for (const r of board.userData.rods) if (r.wippe) { // die leichtere Seite steht höher; umgelegt wird erst, wenn alles liegt
-    if (r.n === undefined || ruht(g)) { const n = neigung(g, r.a); if (r.n !== undefined && n !== r.n) snd.lever(); r.n = n; }
-    [r.a, r.b].forEach((t, k) => { const u = board.userData.tubes[t].userData, n = k ? -r.n : r.n, ziel = .3 - n * .3; u.hoch = u.hoch === undefined ? ziel : u.hoch + (ziel - u.hoch) * (1 - Math.exp(-dt * 9)); const m = r.e[k].material; m.color.set(n < 0 ? '#ff2a2a' : '#2ee06a'); m.emissive.set(n < 0 ? '#b00000' : '#0f9a3c'); });
+    if (r.n === undefined || ruht(g)) { const n = neigung(g, r.a); if (r.n !== undefined && n !== r.n) snd.lever(); r.n = n; r.zu = [gesperrt(g, r.a), gesperrt(g, r.b)]; }
+    [r.a, r.b].forEach((t, k) => { const u = board.userData.tubes[t].userData, n = k ? -r.n : r.n, ziel = .3 - n * .3; u.hoch = u.hoch === undefined ? ziel : u.hoch + (ziel - u.hoch) * (1 - Math.exp(-dt * 9)); const m = r.e[k].material; m.color.set(r.zu[k] ? '#ff2a2a' : '#2ee06a'); m.emissive.set(r.zu[k] ? '#b00000' : '#0f9a3c'); });
   }
   for (const r of board.userData.rods) { // Stange folgt den beiden Röhrenenden
     const [p, q] = [r.a, r.b].map((t, k) => { const u = board.userData.tubes[t].userData, m = g.tr.tubes[t], l = u.len + .2 + (r.wippe ? (m.x < 0 ? .22 : .5) * Math.max(0, m.dx) : 0); /* nach unten zeigende Röhren: Lampe weiter außen, sonst verdeckt sie die hinterste Murmel */ return r.e[k].position.set(m.x + m.dx * Math.cos(u.ang) * l, kit.MY + (r.wippe ? .66 : .3) + (u.hoch || 0) + Math.sin(u.ang) * l, m.z + m.dz * Math.cos(u.ang) * l); });
@@ -277,7 +277,7 @@ function press(t) {
   if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
   if (g.veil[t]) { snd.nope(); toast(g.veil[t] === BEREICH ? 'Dieser Bereich ist abgeschlossen. Lege die Murmel mit dem goldenen Schlüssel frei.' : `Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
   if (g.arm) { if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); return toast(g.tubes[t].length ? 'Warte kurz, bis alle Murmeln liegen.' : 'Diese Röhre ist leer. Wähle eine mit Murmeln.', 2200); } push(); toast(''); tap(g, t, event); flash(t, '#39e0ff'); hud(); return; }
-  const why = g.wippe[t] && g.tubes[t].length && !full(g) && !g.lock[t] ? !ruht(g) ? 'Warte kurz, bis alle Murmeln liegen. Dann stellt sich die Wippe ein.' : neigung(g, t) < 0 ? 'Diese Seite der Wippe ist zu leicht. Nur die schwerere Röhre lässt sich kippen.' : '' : waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : g.due[t] ? 'Warte kurz, die Röhre dreht sich gleich um.' : '';
+  const why = g.wippe[t] && g.tubes[t].length && !full(g) && !g.lock[t] ? !ruht(g) ? 'Warte kurz, bis alle Murmeln liegen. Dann stellt sich die Wippe ein.' : gesperrt(g, t) ? 'Diese Seite der Wippe ist zu leicht. Sie kippt nur, wenn ihre vorderste Murmel direkt zu einer gleichen rollen kann.' : '' : waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : g.due[t] ? 'Warte kurz, die Röhre dreht sich gleich um.' : '';
   if (why) { snd.nope(); flash(t, '#ff3b2f'); return toast(why, 2600); }
   if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(blocked(g, t) ? g.tr.rings < 2 ? 'Die Bahn ist voll.' : `Der ${ringNom(+g.cross)} Ring ist voll.${room(g, 1 - g.cross) > 0 ? ' Stell die Weiche um oder schaff dort Platz.' : ''}` : schwer(g, g.tubes[t].at(-1)) && frei(g) < 2 ? 'Die Stahlkugel braucht zwei freie Plätze auf der Bahn.' : kette(g, g.tubes[t].at(-1)) ? 'Diese Murmel hängt an der Kette. Leg erst ihr Gegenstück frei.' : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
   push(); toast('');
