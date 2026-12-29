@@ -1,6 +1,6 @@
 // Regeltests an kleinen, von Hand gebauten Brettern
 import assert from 'node:assert/strict';
-import { alle, umfaerben, copy, frei, make, tap, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
+import { alle, umfaerben, neigung, copy, frei, make, tap, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
 const go = (lv, taps, ph = 0) => { const g = make({ s: 'oval', c: 5, ...lv }, ph); for (const t of taps) { assert.ok(tap(g, t), 'Zug ' + t); rest(g); } return g; }, colors = a => a.map(col).join('');
 for (let ph = 0; ph < 20; ph += 1.7) {
   let g = go({ t: [[1, 2], [], [], [3, 2], [], [1]] }, [0], ph); assert.equal(colors(g.tubes[3]), '322', 'passende vor leerer Röhre');
@@ -96,6 +96,15 @@ for (let ph = 0; ph < 20; ph += 1.7) {
   for (let w = 0; w < 30; w += 5) { g = make({ s: 'doppel', c: 2, t: [[1, 2], [1, 4, 4], [9, 7], [5], [6, 8, 8], [6, 3], [6], [6]] }, ph); tap(g, 0); for (const t of [4, 8, 1]) { for (let i = 0; i < w; i++) step(g, DS); tap(g, t); } let q = 0; while (!settled(g) && q++ < 6000) step(g, DS); assert.ok(q < 6000, 'blockiert sich'); }
   // Heimat: vier gleiche schließen nur auf dem richtigen Ring (Farbe 1 gehört auf den zweiten) und lassen sich sonst weiterkippen
   g = make({ s: 'doppel', c: 5, y: [2, 1], t: [[2, 1], [1, 1, 1], [2, 2, 2], [], [], [], [], []] }, ph); tap(g, 0); rest(g); assert.equal(g.done, 0); tap(g, 8); assert.ok(tap(g, 1)); rest(g); assert.equal(g.done, 1);
+}
+// Wippe: Röhre 0 (3 Murmeln) ist schwerer als Röhre 1 (2); nur sie kippt. Danach ist die andere Seite schwerer
+for (let ph = 0; ph < 12; ph += 1.7) {
+  const lv = { s: 'oval', c: 4, wi: [2, 1, 0, 0, 0, 0], t: [[1, 2, 2], [2, 1], [1], [1, 2], [], []] }; let g = make(lv, ph);
+  assert.equal(neigung(g, 0), 1); assert.equal(neigung(g, 1), -1); assert.ok(!canTap(g, 1)); assert.ok(tap(g, 0)); assert.ok(!canTap(g, 0) && !canTap(g, 1), 'erst wenn alles liegt'); rest(g);
+  assert.equal(g.tubes[0].length, 1); assert.equal(neigung(g, 1), 1); assert.ok(!canTap(g, 0) && canTap(g, 1));
+  g = make({ ...lv, t: [[1, 2], [2, 1], [1], [1, 2, 2], [], []] }, ph); assert.equal(neigung(g, 0), 0); assert.ok(canTap(g, 0) && canTap(g, 1));
+  g = make({ ...lv, t: [[1, 2], [2, 1], [1], [1, 2, 2], [], []], i: [[0, 1]] }, ph); assert.equal(neigung(g, 0), 1, 'Stahlkugel wiegt doppelt');
+  g = make(lv, ph); g.lock[0] = true; assert.equal(neigung(g, 1), 0, 'eingerastet');
 }
 // Wendebrett: Vorn sind 1 und 2 fertig, dann dreht es sich; die beiden 3er von vorn liegen hinten in Röhre 4, Zähler und fertige Farben bleiben
 for (let ph = 0; ph < 12; ph += 1.7) {

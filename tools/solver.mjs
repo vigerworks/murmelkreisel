@@ -102,6 +102,10 @@ export function random(p) {
       const T = track(p.s, p.n).tubes, end = i => [T[i].x + T[i].dx * tubeLen(k[i]), T[i].z + T[i].dz * tubeLen(k[i])], cand = []; for (const a of use) for (const b of use) if (a < b && a !== halter && b !== halter && !v[a] && !v[b] && !unten[a] && !unten[b] && Math.hypot(end(a)[0] - end(b)[0], end(a)[1] - end(b)[1]) < 3.3) cand.push([a, b]);
       let made = 0; for (const [a, b] of mix(cand)) if (made < p.twin && !z[a] && !z[b]) { z[a] = b + 1; z[b] = a + 1; made++; } if (made < p.twin) { if (++tight > 500) throw Error('keine Zwillinge möglich'); continue; }
     }
+    const wi = k.map(() => 0); if (p.wippe) { // Nachbarn wie bei den Zwillingen, beide gefüllt
+      const T = track(p.s, p.n).tubes, end = i => [T[i].x + T[i].dx * tubeLen(k[i]), T[i].z + T[i].dz * tubeLen(k[i])], cand = []; for (const a of full4) for (const b of full4) if (a + 1 === b && a !== halter && b !== halter && !z[a] && !z[b] && Math.hypot(end(a)[0] - end(b)[0], end(a)[1] - end(b)[1]) < (p.s === 'klee' ? 4.2 : 3.4)) cand.push([a, b]);
+      let made = 0; for (const [a, b] of mix(cand)) if (made < p.wippe && !wi[a] && !wi[b]) { wi[a] = b + 1; wi[b] = a + 1; full4.splice(full4.indexOf(a), 1); full4.splice(full4.indexOf(b), 1); made++; } if (made < p.wippe) { if (++tight > 500) throw Error('keine Wippe möglich'); continue; }
+    }
     const sp = k.map(() => 0), dreh = full4.filter(i => !z[i] && t[i].length > 2 && t[i][0] !== t[i].at(-1)).slice(0, p.spin || 0); dreh.forEach(i => { sp[i] = 1; full4.splice(full4.indexOf(i), 1); }); if (dreh.length < (p.spin || 0)) { if (++tight > 500) throw Error('kein Platz für Drehröhren'); continue; }
     const du = k.map(() => 0), lauf = full4.filter(i => k[i] === 4 && !z[i] && t[i].length > 2 && t[i][0] !== t[i].at(-1)).slice(0, p.flow || 0); lauf.forEach(i => { du[i] = 1; full4.splice(full4.indexOf(i), 1); }); if (lauf.length < (p.flow || 0)) { if (++tight > 500) throw Error('kein Platz für Durchlaufröhren'); continue; }
     const fl = k.map(() => 0); full4.filter(i => !z[i]).slice(0, p.flap || 0).forEach(i => fl[i] = 1 + R(2)); if (fl.filter(Boolean).length < (p.flap || 0)) { if (++tight > 500) throw Error('kein Platz für Klappen'); continue; }
@@ -118,7 +122,7 @@ export function random(p) {
       if (glied.length < p.kette) continue;
     }
     if (p.magnet && keys.length < p.magnet) continue;
-    const lv = { s: p.s, t, c: p.c }; if (p.deck) lv.e = unten; if (p.tunnel) lv.nach = folge; if (p.key) lv.x = [halter, stelle]; if (p.steel) lv.i = stahl; if (p.kette) lv.n = glied; if (p.magnet) lv.m = p.voll ? [0] : keys.splice(0, p.magnet); if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.rail) lv.p = p.rail; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
+    const lv = { s: p.s, t, c: p.c }; if (p.deck) lv.e = unten; if (p.tunnel) lv.nach = folge; if (p.key) lv.x = [halter, stelle]; if (p.steel) lv.i = stahl; if (p.kette) lv.n = glied; if (p.magnet) lv.m = p.voll ? [0] : keys.splice(0, p.magnet); if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.wippe) lv.wi = wi; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.rail) lv.p = p.rail; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
   }
 }
 
@@ -129,6 +133,12 @@ export function wendebrett(v, h) {
      da = v.teil || 1 + R(3), nv = bunt.splice(0, v.f), vorn = random({ ...v, nur: nv, teil: [c, da] }), rs = random({ ...h, nur: bunt.splice(0, h.f), teil: [c, 4 - da] });
   const r = mix(rs.t.map((_, i) => i)).find(i => !rs.t[i].length && !rs.v?.[i] && !rs.o?.[i] && (!rs.k || rs.k[i] > 3)); if (r === undefined) throw Error('kein Platz für die gemeinsame Farbe');
   return { ...vorn, rs, mit: [c, r] };
+}
+
+// Wendebrett: beide Seiten getrennt messen (Anteil der Farben, den der Testspieler je Seite schafft). Zusammen gemessen verdeckt eine leichte Vorderseite eine schwere Rückseite
+export const rueckseite = lv => { const [f, r] = lv.mit, n = alle({ ...lv, rs: null }).filter(m => (m & 15) === f).length; return { ...lv.rs, t: lv.rs.t.map((a, i) => i === r ? Array(n).fill(f) : a) }; };
+export function seiten(lv, n) {
+  const F = alle(lv).length / 4, v = new Set(alle({ ...lv, rs: null }).map(m => m & 15)).size - 1; let s = 0; for (let i = 0; i < n; i++) s += Math.min(1, mensch(lv, 1) * F / v); return [s / n, mensch(rueckseite(lv), n)];
 }
 
 // Schwierigkeit aus Sicht eines Menschen: Wie oft kommt der Löser mit nur 150 Stellungen durch? Level, die Volker geschafft hat, liegen bei .8 bis 1

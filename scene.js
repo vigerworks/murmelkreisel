@@ -79,7 +79,12 @@ export const WORLDS = [
   { name: 'Marokko', bg: '#c96a48', plate: 'ash', groove: 'slate', rim: 'amber', env: .82, sun: '#fff0d2', power: 2.7, sky: '#ffe6d2', bits: ['#ffd98a', .28, .2] },
   { name: 'Thailand', bg: '#2f9c93', plate: 'oak', groove: 'amber', rim: 'ebony', env: .82, sun: '#fff4d2', power: 2.6, sky: '#dcfff8', bits: ['#ffd1e6', .34, -.35] },
   { name: 'Neuseeland', bg: '#6aa84f', plate: 'stone', groove: 'terra', rim: 'ebony', env: .84, sun: '#fff8e0', power: 2.6, sky: '#eaffdf', bits: ['#ffffff', .3, .5] },
-  { name: 'Finnland', bg: '#7fb0cc', plate: 'birch', groove: 'slate', rim: 'blue', env: .86, sun: '#f4f8ff', power: 2.4, sky: '#eef8ff', bits: ['#ffffff', .34, -.4] }
+  { name: 'Finnland', bg: '#7fb0cc', plate: 'birch', groove: 'slate', rim: 'blue', env: .86, sun: '#f4f8ff', power: 2.4, sky: '#eef8ff', bits: ['#ffffff', .34, -.4] },
+  { name: 'Spanien', bg: '#d2553f', plate: 'ash', groove: 'citrus', rim: 'terra', env: .82, sun: '#fff0cf', power: 2.7, sky: '#ffe4d2', bits: ['#ffd98a', .3, .3] },
+  { name: 'Norwegen', bg: '#3f6f8f', plate: 'birch', groove: 'coral', rim: 'slate', env: .84, sun: '#eef7ff', power: 2.4, sky: '#d8efff', bits: ['#ffffff', .32, -.5] },
+  { name: 'Hawaii', bg: '#1fa8b8', plate: 'oak', groove: 'pink', rim: 'teal', env: .84, sun: '#fff6d8', power: 2.7, sky: '#d8fbff', bits: ['#ffd1e6', .34, .3] },
+  { name: 'Nepal', bg: '#8aa0c8', plate: 'cherry', groove: 'blue', rim: 'amber', env: .86, sun: '#fffaf0', power: 2.6, sky: '#eef3ff', bits: ['#ffffff', .32, -.6] },
+  { name: 'Madagaskar', bg: '#b98a3a', plate: 'stone', groove: 'moss', rim: 'walnut', env: .82, sun: '#ffeec0', power: 2.7, sky: '#fff0cc', bits: ['#ffe9a8', .3, .3] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -126,7 +131,7 @@ export function makeKit(renderer) {
     oak: std({ map: woodTex('#dcb67e', '#93652f', '#f3d9a8') }), ash: std({ map: woodTex('#ece6da', '#b3a58d', '#ffffff') }), moss: std({ map: woodTex('#6f8f45', '#3d5722', '#9dbb6c') }),
     blue: std({ map: woodTex('#4f7fae', '#29507a', '#8bb4d8') }), slate: std({ map: woodTex('#56628c', '#343d63', '#7d89b5') }), ebony: std({ map: woodTex('#33241f', '#160d0a', '#5a4238'), roughness: .45 }),
     teal: std({ map: woodTex('#2f9a94', '#176862', '#7fd0c6') }), terra: std({ map: woodTex('#b5532c', '#7a2f14', '#e08a58') }),
-    citrus: std({ map: woodTex('#f39a2e', '#bf6812', '#ffc56e') }), schluessel: new T.MeshStandardMaterial({ color: '#ffc61a', roughness: .25, metalness: .35, emissive: '#8a5a00', emissiveIntensity: .5 }), tresor: std({ color: '#25356b', roughness: .45 }), swing: std({ color: '#7a3cff', roughness: .35 }), flow: std({ color: '#12c4ee', roughness: .35 }), lamp: std({ color: '#ff7a1a', roughness: .45 }),
+    citrus: std({ map: woodTex('#f39a2e', '#bf6812', '#ffc56e') }), schluessel: new T.MeshStandardMaterial({ color: '#ffc61a', roughness: .25, metalness: .35, emissive: '#8a5a00', emissiveIntensity: .5 }), tresor: std({ color: '#25356b', roughness: .45 }), swing: std({ color: '#7a3cff', roughness: .35 }), flow: std({ color: '#12c4ee', roughness: .35 }), lamp: std({ color: '#ff7a1a', roughness: .45 }), wippe: std({ color: '#f3f0e6', roughness: .4 }),
     amber: std({ map: woodTex('#c8842a', '#8a5512', '#eeb35c') }), coral: std({ map: woodTex('#f07a63', '#b94a38', '#ffab98') }),
     pink: std({ map: woodTex('#e489a6', '#b0506f', '#f8bccd') }), plum: std({ map: woodTex('#6d4a80', '#452b57', '#9673a8') }), stone: std({ map: woodTex('#cfc6b6', '#9d9484', '#e9e2d5') }), rock: std({ color: '#7d7a78', roughness: .95, flatShading: true }),
     go: std({ color: '#1fb458', roughness: .4 }), gold: std({ color: '#ffc815', roughness: .3, metalness: .25 }), sign: std({ color: '#d5121e', roughness: .5 }), white: std({ color: '#ffffff', roughness: .6 }),
@@ -263,7 +268,7 @@ export function makeKit(renderer) {
       // Drehröhre: Der ganze Röhrenkörper hängt in seiner Mitte und kann sich überschlagen
       const swing = st.spin[i], hub = swing ? new T.Group() : null, body = swing ? new T.Group() : q; if (swing) { hub.position.z = mid; body.position.z = -mid; hub.add(body); q.add(hub); }
       const add = (geo, m, x, y, z, to = body) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
-      const tint = own ? disc(own, .35) : one ? mat.steel : swing ? mat.swing : st.flow[i] ? mat.flow : null, duo = st.twin[i] ? mat.gold : null;
+      const tint = own ? disc(own, .35) : one ? mat.steel : swing ? mat.swing : st.flow[i] ? mat.flow : null, duo = st.twin[i] ? mat.gold : st.wippe[i] ? mat.wippe : null;
       add(new T.BoxGeometry(1.02, .09, len), mat.bed, 0, -.5, mid);
       for (const s of [-1, 1]) add(new T.BoxGeometry(duo ? .17 : tint ? .14 : .07, duo ? .34 : .26, len), duo || tint || mat[W.groove], s * .54, duo ? -.38 : -.42, mid);
       const gl = add(new T.CylinderGeometry(.5, .5, len, 28, 1, true), tubeMat, 0, 0, mid); gl.rotation.x = Math.PI / 2; gl.castShadow = gl.receiveShadow = false; gl.renderOrder = 3;
@@ -361,7 +366,11 @@ export function makeKit(renderer) {
       const glow = new T.Mesh(new T.CircleGeometry(JAR + .55, 40), new T.MeshBasicMaterial({ color: '#39e0ff', transparent: true, opacity: 0, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = .015; magnet.add(glow); magnet.userData = { red, cores, glow, k: 0, hot: 0 };
     }
     // Verbindungsstangen der Zwillinge und Steine auf der Bahn
-    const rods = []; st.twin.forEach((b, a) => { if (b - 1 > a) { const m = new T.Mesh(new T.CylinderGeometry(.18, .18, 1, 16), mat.gold), e = [0, 1].map(() => { const k = new T.Mesh(new T.SphereGeometry(.3, 18, 12), mat.gold); k.castShadow = true; g.add(k); return k; }); m.castShadow = true; g.add(m); rods.push({ a, b: b - 1, m, e }); } });
+    const rods = []; st.wippe.forEach((b, a) => { // Wippe: Balken auf einem Bock, an jedem Ende eine Lampe (grün: lässt sich kippen, rot: zu leicht)
+      if (b - 1 <= a) return; const put = (geo, m) => { const o = new T.Mesh(geo, m); o.castShadow = true; g.add(o); return o; }, [p, q] = [a, b - 1].map(t => { const l = tubeLen(st.cap[t]) + .2 + (tr.tubes[t].x < 0 ? .22 : .5) * Math.max(0, tr.tubes[t].dx); return [tr.tubes[t].x + tr.tubes[t].dx * l, tr.tubes[t].z + tr.tubes[t].dz * l]; });
+      const bock = put(new T.CylinderGeometry(.1, .42, MY + .78, 4), mat.lamp); bock.position.set((p[0] + q[0]) / 2, MY / 2 + .39, (p[1] + q[1]) / 2); bock.rotation.y = Math.PI / 4;
+      rods.push({ a, b: b - 1, wippe: true, m: put(new T.CylinderGeometry(.17, .17, 1, 16), mat.wippe), e: [0, 1].map(() => put(new T.SphereGeometry(.3, 20, 14), new T.MeshStandardMaterial({ roughness: .3 }))) });
+    }); st.twin.forEach((b, a) => { if (b - 1 > a) { const m = new T.Mesh(new T.CylinderGeometry(.18, .18, 1, 16), mat.gold), e = [0, 1].map(() => { const k = new T.Mesh(new T.SphereGeometry(.3, 18, 12), mat.gold); k.castShadow = true; g.add(k); return k; }); m.castShadow = true; g.add(m); rods.push({ a, b: b - 1, m, e }); } });
     const stones = st.cups.map((m, i) => { if (m !== STONE) return null; const q = new T.Mesh(new T.IcosahedronGeometry(.47, 0), mat.rock); q.rotation.set(i, i * 2, 1); q.castShadow = true; g.add(q); return q; });
     // Wachsende Bahn: Deckel mit Schloss auf gesperrten Schalen, die Farbe zeigt, was sie öffnet
     const lids = st.cups.map(m => { const c = barred(m); if (!c) return null; const q = new T.Group(), put = (geo, mt, y) => { const o = new T.Mesh(geo, mt); o.position.y = y; o.castShadow = true; q.add(o); return o; };

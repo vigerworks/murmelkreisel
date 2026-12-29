@@ -34,7 +34,8 @@
 - Bahnformen: Oval, Kreis, Bohne, Acht, Doppelring, ab 551 auch Herz, Quadrat und Rechteck (die letzten beiden mit drei Reihen Röhren: oben, im Innern, unten), ab 612 das Kleeblatt
 - Weltkarte: Ein Weg führt durch alle Welten, für jedes geschaffte Kapitel gibt es ein Andenken
 - Jedes Level startet in zufälligen Farben, das Rätsel bleibt gleich („Neu“ behält die Farben)
-- 700 Level in 70 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine, Schatzinsel, Galaxie, Wolkenkratzer, Regenbogen, Goldener Palast, dann die Weltreise mit Ägypten, Venedig, Kenia, Indien, Island, Griechenland, Schottland, Mexiko, China, Brasilien, Japan, Kanada, Australien, Türkei, Peru, Frankreich, Marokko, Thailand, Neuseeland, Finnland
+- Wippe (ab Level 701): Zwei Röhren hängen an einem Balken, nur die schwerere lässt sich kippen (grüne Lampe), bei Gleichstand beide. Eine Stahlkugel wiegt doppelt
+- 750 Level in 75 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine, Schatzinsel, Galaxie, Wolkenkratzer, Regenbogen, Goldener Palast, dann die Weltreise mit Ägypten, Venedig, Kenia, Indien, Island, Griechenland, Schottland, Mexiko, China, Brasilien, Japan, Kanada, Australien, Türkei, Peru, Frankreich, Marokko, Thailand, Neuseeland, Finnland, Spanien, Norwegen, Hawaii, Nepal, Madagaskar
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
@@ -58,7 +59,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 700 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 750 Level mit geprüfter Lösung (erzeugt) |
 | `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `karte.js` | Weltkarte mit Stationen und Andenken |

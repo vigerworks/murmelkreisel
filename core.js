@@ -140,6 +140,8 @@ export function cup(g, i) { const C = g.cups.length / g.tr.rings; return [g.ph +
    i Stahlkugeln [[Röhre, Platz von unten], ...]: brauchen auf der Bahn zwei Schalen (nicht beim Doppelring, nicht mit Sammelglas oder Abstellgleis),
    n Kettenmurmeln [[Röhre, Platz, Röhre, Platz], ...]: je zwei verbundene Murmeln; keine von beiden rollt und auf keine rollt etwas, bis beide ganz vorn liegen (dann springt die Kette auf),
    nach Glastunnel [[vier Murmeln], ...] (nicht beim Doppelring): wartende Röhren, die nächste zuerst. Ist eine Röhre fertig und liegt alles, nimmt die nächste ihren Platz ein,
+   wi Wippe (Nummer der Partnerröhre + 1): Nur die Seite mit mehr Gewicht lässt sich kippen, bei Gleichstand beide; hineinrollen dürfen Murmeln überall. Eine Stahlkugel wiegt doppelt.
+     Gekippt wird erst, wenn alles liegt. Ist eine Seite fertig, rastet die Wippe ein und die andere ist frei,
    rs Wendebrett: Rückseite als vollständiges Level (eigene Form, Röhren, Schalen und Elemente). mit [Farbe, Röhre hinten]: Diese eine Farbe liegt auf beiden Seiten.
      Sind alle anderen Farben der Vorderseite fertig und liegt alles, dreht sich das Brett; ihre Murmeln von vorn liegen dann in der genannten, sonst leeren Röhre,
    y Heimat der Farben beim Doppelring: Farbliste, gerade Stellen gehören zum ersten Ring, ungerade zum zweiten; nur dort wird eine Farbe fertig */
@@ -185,7 +187,7 @@ function bars(cups, lv, rings) {
 }
 export function make(lv, ph = 0) {
   let n = 0; const N = lv.t.length, z = () => Array(N).fill(0);
-  const tr = track(lv.s, N), g = { tr, cross: false, tausch: 0, via: z(), go: Array(tr.rings > 1 ? 2 * lv.c : lv.c).fill(0), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d || tr.rings > 1, dir: 1, veil: (lv.v || z()).slice(), up: z(), oneway: lv.r || z(), twin: lv.z || z(), order: lv.a || [], home: lv.y || [], flap: (lv.f || z()).slice(), spin: lv.u || z(), flow: lv.l || z(), glass: lv.j || 0, jar: [], jout: 0, jwait: 0, jin: [], log: [], rail: lv.p || 0, park: [], pin: [], pout: 0, sig: 0, abs: z(), due: z(), turn: 0, tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), deck: (lv.e || z()).map(a => a ? a.map(c => c + 64 * ++n) : null), nach: (lv.nach || []).map(a => a.map(c => c + 64 * ++n)), load: lv.m || [], mag: (lv.m || []).filter(c => !c).length, arm: 0, lock: Array(N).fill(false), pend: z(), wait: z(), cups: bars(tr.rings > 1 ? [...stones({ c: lv.c, b: Math.ceil((lv.b || 0) / 2) }), ...stones({ c: lv.c, b: (lv.b || 0) >> 1 })] : stones(lv), lv, tr.rings), ph, done: 0, moves: 0 };
+  const tr = track(lv.s, N), g = { tr, cross: false, tausch: 0, via: z(), go: Array(tr.rings > 1 ? 2 * lv.c : lv.c).fill(0), cap: lv.k || Array(N).fill(4), only: lv.o || z(), lever: !!lv.d || tr.rings > 1, dir: 1, veil: (lv.v || z()).slice(), up: z(), oneway: lv.r || z(), twin: lv.z || z(), order: lv.a || [], home: lv.y || [], flap: (lv.f || z()).slice(), spin: lv.u || z(), wippe: lv.wi || z(), flow: lv.l || z(), glass: lv.j || 0, jar: [], jout: 0, jwait: 0, jin: [], log: [], rail: lv.p || 0, park: [], pin: [], pout: 0, sig: 0, abs: z(), due: z(), turn: 0, tubes: lv.t.map(a => a.map(c => c + 64 * ++n)), deck: (lv.e || z()).map(a => a ? a.map(c => c + 64 * ++n) : null), nach: (lv.nach || []).map(a => a.map(c => c + 64 * ++n)), load: lv.m || [], mag: (lv.m || []).filter(c => !c).length, arm: 0, lock: Array(N).fill(false), pend: z(), wait: z(), cups: bars(tr.rings > 1 ? [...stones({ c: lv.c, b: Math.ceil((lv.b || 0) / 2) }), ...stones({ c: lv.c, b: (lv.b || 0) >> 1 })] : stones(lv), lv, tr.rings), ph, done: 0, moves: 0 };
   g.hinten = lv.rs || null; g.mit = lv.mit || null; g.ruhe = 0; g.vorn = lv.rs ? new Set(alle({ ...lv, rs: null }).map(col)).size - 1 : 0;
   g.heavy = (lv.i || []).map(([t, j]) => id(g.tubes[t][j])); g.chains = (lv.n || []).map(([t, j, u, i], k) => [id(g.tubes[t][j]), id(g.tubes[u][i]), k + 1]); g.key = lv.x ? id(g.tubes[lv.x[0]][lv.x[1]]) : 0; for (let t = 0; t < N; t++) reveal(g, t); return g;
 }
@@ -232,14 +234,18 @@ export const room = (g, r) => { const H = g.cups.length / 2; let k = 0; for (let
 const dest = (g, t) => g.via[t] ? 1 - own(g, t) : own(g, t);
 // Kippen geht nur, wenn der Ring, auf den die Weiche zeigt, Platz hat
 export const blocked = (g, t) => g.tr.rings < 2 ? full(g) : room(g, +g.cross) < 1;
-const tips = (g, t) => there(g, t) && g.flap[t] !== 2 && !waits(g, t) && !g.pend[t] && !g.due[t] && run(g.tubes[t], g) > 0 && !(schwer(g, g.tubes[t].at(-1)) && frei(g) < 2);
+// Wippe: 1 schwerere Seite, -1 leichtere, 0 Gleichstand oder eingerastet
+const last = (g, t) => g.tubes[t].reduce((s, m) => s + (schwer(g, m) ? 2 : 1), 0);
+export const neigung = (g, t) => { const p = g.wippe[t] - 1; return p < 0 || g.lock[t] || g.lock[p] ? 0 : Math.sign(last(g, t) - last(g, p)); };
+export const ruht = g => !g.turn && calm(g);
+const tips = (g, t) => !(g.wippe[t] && neigung(g, t) < 0) && there(g, t) && g.flap[t] !== 2 && !waits(g, t) && !g.pend[t] && !g.due[t] && run(g.tubes[t], g) > 0 && !(schwer(g, g.tubes[t].at(-1)) && frei(g) < 2);
 const pair = (g, t) => g.twin[t] ? [t, g.twin[t] - 1] : [t]; // Zwillinge kippen gemeinsam
 export const canJar = g => g.jar.length > 0 && !g.jout && !g.jin.length && g.cups.some(m => !m); // Glas kippen: so viele Murmeln, wie Schalen frei sind, die ältesten zuerst
 // Abstellgleis: leer lässt sich das Signal jederzeit schalten, besetzt braucht die Rückfahrt eine freie Schale
 export const canRail = g => g.rail > 0 && !g.pout && !g.pin.length && !g.abs.some(Boolean) && (!g.park.length || g.cups.some(m => !m));
 // Magnet scharf: Jede sichtbare Röhre mit Inhalt lässt sich wählen, sobald alles liegt
 const pullable = (g, t) => there(g, t) && g.tubes[t].length > 0 && !g.turn && calm(g);
-export const canTap = (g, t) => !wendet(g) && (t > g.tr.n + 2 ? g.mag > 0 : g.arm && t < g.tr.n ? pullable(g, t) : t > g.tr.n + 1 ? canRail(g) : t > g.tr.n ? canJar(g) : t === g.tr.n ? g.lever : there(g, t) && !blocked(g, t) && !pair(g, t).some(i => g.pend[i]) && pair(g, t).some(i => tips(g, i)));
+export const canTap = (g, t) => !wendet(g) && (t > g.tr.n + 2 ? g.mag > 0 : g.arm && t < g.tr.n ? pullable(g, t) : t > g.tr.n + 1 ? canRail(g) : t > g.tr.n ? canJar(g) : t === g.tr.n ? g.lever : there(g, t) && !(g.wippe[t] && !ruht(g)) && !blocked(g, t) && !pair(g, t).some(i => g.pend[i]) && pair(g, t).some(i => tips(g, i)));
 // t = Röhre, oder tr.n für den Richtungshebel bzw. die Weiche des Doppelrings.
 // Weiche: Sie zeigt auf einen Ring (cross: false = erster, true = zweiter). Alles Gekippte fährt dorthin und sucht dort seine Röhre.
 // Jede Murmel merkt sich ihr Ziel beim Kippen (via, go). Es kippt nur, was der Zielring aufnehmen kann, deshalb bleibt nie eine auf dem falschen Ring. Der Zeitpunkt des Tippens spielt so keine Rolle
