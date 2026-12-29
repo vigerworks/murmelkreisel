@@ -59,7 +59,8 @@ function herz(n) {
 function kranz(k, all, alt, max) {
   if (all < 2 || 2 * alt * Math.sin(Math.PI / all) >= PLATZ) return [k / all * 2 * Math.PI, all > 1 ? alt : 0];
   const innen = all < 10 ? 1 : all < 12 ? 2 : all < 14 ? 3 : 4, aus = all - innen, r = Math.min(max, .4 / Math.sin(Math.PI / aus));
-  return k < aus ? [k / aus * 2 * Math.PI, r] : [((k - aus) / innen + .5 / innen) * 2 * Math.PI, innen < 2 ? 0 : Math.max(.36, Math.min(r - .7, .4 / Math.sin(Math.PI / innen)))];
+  // beide Ringe beginnen oben im Bild und sind links und rechts gleich
+  return k < aus ? [(k / aus - .25) * 2 * Math.PI, r] : [((k - aus + (innen === 4 ? .5 : 0)) / innen - .25) * 2 * Math.PI, innen < 2 ? 0 : Math.max(innen > 2 ? .43 : .36, Math.min(r - .7, .4 / Math.sin(Math.PI / innen)))];
 }
 const GLATT = 240;
 // Kleeblatt: Kreis mit vier runden Ausbuchtungen, längs etwas gestreckt; in jeder münden zwei Röhren
