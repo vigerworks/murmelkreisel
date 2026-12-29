@@ -1,6 +1,7 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES, COLORS, PLAIN } from './scene.js';
 import { DS, neigung, gesperrt, ruht, alle, umfaerben, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, wendet, barred, STONE, ICE, schwer, frei, gewicht, kette } from './core.js';
+import { tipp } from './hilfe.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
 import { karte, bild, ANDENKEN } from './karte.js';
@@ -179,6 +180,7 @@ function event(e, t, m) {
       b.visible = true; b.userData.hidden = false; kit.look(b, save.sym); if (b.userData.ice) { melting.add({ m: b.userData.ice, s: 1 }); b.userData.ice = null; } flying.push({ m: b, a: b.position.clone(), b: new T.Vector3(J.x, 1, J.z), h: 3, k: -i * .16, s: .7 }); });
     if (board.userData.tunnel) schlange(); g.won = [...g.won, { c: t, t: -1 }]; trophy(t, g.done - 1, 1.2); snd.lever(); setTimeout(() => snd.pop(g.done), 900);
   }
+  if (e === 'zwei') board.userData.tubes.forEach((p, k) => { for (const q of p.userData.punkte) if (q.b.visible && !(g.zwei[k] && g.zwei[k].includes(q.c))) { q.b.visible = false; q.l.material = q.n; } }); // fertige Farbe: Punkt und Leiste verblassen
   if (e === 'load') { board.userData.magnet.userData.k = 1; snd.crack(); toast('Der Magnet ist geladen. Tippe ihn an und wähle dann eine Farbe.', 3600); }
   if (e === 'key') { // Schlüssel löst sich und fliegt zum abgeschlossenen Bereich
     const o = [...balls.values()].find(o => o.m.userData.key) || flying.find(f => f.m.userData.key), k = o?.m.userData.key, z = g.veil.map((v, i) => v === BEREICH ? g.tr.tubes[i] : 0).filter(Boolean); snd.crack(); toast('Der Schlüssel öffnet den verdeckten Bereich!', 2600);
@@ -195,12 +197,44 @@ function event(e, t, m) {
     const u = board.userData.tubes[t].userData; u.seal = .75; u.n = g.done; g.won = [...g.won, { c: m[0] & 15, t }]; trophy(m[0] & 15, place0(m[0] & 15, g.done - 1), .75); }
 }
 
+/* ---------- Hilfen ----------
+   Extraplatz: save.plus = { n Level, v, h schon genutzt (vorn, hinten) }. Er bleibt auch nach „Neu“, bis ein anderes Level Hilfe braucht oder das Level geschafft ist */
+const plus = () => save.plus?.n === save.lvl ? save.plus : { n: save.lvl, v: 0, h: 0 };
+const mitPlus = lv => { const p = plus(); return { ...lv, c: lv.c + p.v, ...(lv.rs && { rs: { ...lv.rs, c: lv.rs.c + p.h } }) }; };
+const seite = () => g.hinten || !ALL[save.lvl - 1].rs ? 'v' : 'h', platzFrei = () => !plus()[seite()];
+function breiter(z) { const H = z.cups.length / z.tr.rings, a = []; const f = x => { const o = []; for (let r = 0; r < z.tr.rings; r++) o.push(...x.slice(r * H, (r + 1) * H), 0); return o; }; z.cups = f(z.cups); z.go = f(z.go); return z; }
+function extraplatz() {
+  if (dreh || won(g)) return; snd.wake(); if (!platzFrei()) { snd.nope(); return toast(`Den Extraplatz hast du ${ALL[save.lvl - 1].rs ? 'auf dieser Seite' : 'in diesem Level'} schon genutzt.`, 2800); }
+  if (!settled(g)) { snd.nope(); return toast('Warte kurz, bis alle Murmeln liegen.', 2200); }
+  const p = { ...plus() }, vorn = !!g.hinten; p[seite()] = 1; save.plus = p; keep(); $('veil').hidden = true; ratlos(); merk.clear(); sel = -1;
+  hist = hist.map(z => !!z.hinten === vorn ? breiter(z) : z.hinten ? { ...z, hinten: { ...z.hinten, c: z.hinten.c + 1 } } : z); // auch nach „Zurück“ bis auf die Vorderseite bleibt der Platz hinten erhalten
+  if (hinten && !vorn) hinten.g = breiter(copy(hinten.g)); build(breiter(copy(g))); snd.pop(3); $('track').classList.add('neu'); setTimeout(() => $('track').classList.remove('neu'), 1600);
+  toast(`Ein Platz mehr auf ${g.tr.rings > 1 ? 'jedem Ring' : 'der Bahn'}. Er bleibt, bis du das Level geschafft hast.`, 3200); dirty = 3;
+}
+// Tipp: rat rechnet im Hintergrund, ziel ist das, was als Nächstes angetippt werden soll, weg die Zahl der Züge, die noch zurück müssen
+let rat = null, ziel = -1, weg = 0; const merk = new Map();
+const zeiger = new T.Mesh(new T.TorusGeometry(.62, .1, 12, 40).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: '#2be071', emissive: '#0f9a3c', roughness: .35 }));
+function ratlos() { rat = null; ziel = -1; weg = 0; zeiger.removeFromParent(); $('bUndo').classList.remove('puls'); $('bTipp').classList.remove('denkt'); }
+function fragen() { if (over || dreh || wendet(g) || rat) return; snd.wake(); ratlos(); rat = { p: null, t: 0 }; $('bTipp').classList.add('denkt'); dirty = 3; }
+function raten(dt) { // je Bild höchstens 9 ms; gerechnet wird erst, wenn alles liegt
+  if (!settled(g)) return; if ((rat.t += dt) > .6 && !rat.s) { rat.s = 1; toast('Ich überlege kurz …', 60000); }
+  rat.p ??= tipp(g, hist, mitPlus(bunt), merk); const bis = performance.now() + 9; let r = {}; while (!r.done && performance.now() < bis) r = rat.p.next(); if (!r.done) return;
+  ratlos(); toast(''); const { zug, zurueck } = r.value;
+  if (zurueck) { weg = zurueck; $('bUndo').classList.add('puls'); snd.tick(); return toast(`Von hier geht es nicht mehr weiter. Nimm ${zurueck === 1 ? 'einen Zug' : zurueck + ' Züge'} zurück.`, 6000); }
+  if (zug === undefined) return toast('Hier finde ich keinen sicheren Weg. Ein Extraplatz oder „Neu“ hilft.', 5000);
+  ziel = zug; snd.tick(); const n = g.tr.n; board.add(zeiger); if (zug === n) toast('Stell zuerst die Weiche um.', 4000); if (zug === n + 1) toast('Tippe auf das Sammelglas.', 4000); if (zug === n + 2) toast('Tippe auf das Abstellgleis.', 4000); if (zug === n + 3) toast(g.arm ? 'Schalte den Magneten erst wieder aus.' : 'Tippe auf den Magneten und hol dir dann den nächsten Tipp.', 5000);
+}
+function zeigen() { // grüner Ring um die vorderste Murmel oder das Bedienteil, bei Röhren leuchtet auch der Boden
+  const n = g.tr.n, m = ziel > n ? g.tr.jar : ziel === n ? { x: 0, z: 0 } : g.tr.tubes[ziel], d = ziel < n ? slot(Math.max(0, g.tubes[ziel].length - 1), g.cap[ziel]) : 0, h = calm ? 0 : Math.sin(time * 6); zeiger.position.set(m.x + (m.dx || 0) * d, kit.MY + .25, m.z + (m.dz || 0) * d); zeiger.scale.setScalar((ziel < n ? 1 : ziel === n ? 3.2 : 2) * (1 + .07 * h));
+  if (ziel < n) { const w = board.userData.tubes[ziel].userData.glow; w.material.color.set('#2be071'); w.material.opacity = calm ? .7 : .6 + .25 * Math.sin(time * 6); }
+}
+
 /* ---------- Wendebrett ----------
    Der Spielkern hat die Rückseite schon übernommen. Das alte Brett kippt weg, das neue kommt von unten; so lange ruht die Bahn und Tippen zählt nicht */
 let dreh = null;
 let hinten = null; // Rückseite beim Umdrehen: Stellung, Zurück-Schritte bis dahin und ob gerade schon einmal „Neu“ gedrückt wurde
 function umdrehen(n) {
-  const alt = board, von = cam.position.clone(); g.won = g.won.map(w => ({ ...w, t: -1 })); hinten = { g: copy(g), hist: hist.slice(), neu: false }; such = {}; unsel(); glows.length = 0; board = null; build(g);
+  ratlos(); const alt = board, von = cam.position.clone(); g.won = g.won.map(w => ({ ...w, t: -1 })); hinten = { g: copy(g), hist: hist.slice(), neu: false }; such = {}; unsel(); glows.length = 0; board = null; build(g);
   dreh = { alt, von, nach: cam.position.clone(), k: 0, um: new T.Group() }; scene.add(dreh.um); dreh.um.add(alt, board); drehen(0); snd.lever();
   toast(`Umgedreht! ${n === 1 ? 'Eine Murmel' : n + ' Murmeln'} in ${NAMES[g.mit0]} ${n === 1 ? 'ist' : 'sind'} mitgekommen.`, 3200);
 }
@@ -241,14 +275,14 @@ addEventListener('resize', () => { if (board) { orient(); hud(); dirty = 3; } })
 // „Neu“: auf der Rückseite des Wendebretts zuerst nur diese Seite, direkt noch einmal gedrückt das ganze Level
 function neu() {
   if (!hinten || g.hinten || !ALL[save.lvl - 1].rs || hinten.neu) return start(save.lvl, true);
-  $('veil').hidden = true; sel = -1; hist = hinten.hist.slice(); build(copy(hinten.g)); hinten.neu = true; hud(); snd.tick(); toast('Rückseite neu gestartet. Noch einmal „Neu“ führt zurück zur Vorderseite.', 4200);
+  ratlos(); $('veil').hidden = true; sel = -1; hist = hinten.hist.slice(); build(copy(hinten.g)); hinten.neu = true; hud(); snd.tick(); toast('Rückseite neu gestartet. Noch einmal „Neu“ führt zurück zur Vorderseite.', 4200);
 }
 let bunt = null; // das laufende Level in seinen zufälligen Farben; „Neu“ behält sie, jeder andere Start mischt frisch
 function start(n, gleich) {
-  hinten = null;
-  turns = 0; save.lvl = n; keep(); hist = []; sel = -1; if (!gleich || !bunt) bunt = umfaerben(ALL[n - 1]); const s = make(bunt); s.won = []; build(s);
+  hinten = null; ratlos();
+  turns = 0; save.lvl = n; keep(); hist = []; sel = -1; if (!gleich || !bunt) { bunt = umfaerben(ALL[n - 1]); merk.clear(); } const s = make(mitPlus(bunt)); s.won = []; build(s);
   world(WORLDS[ALL[n - 1].w]);
-  $('feuerwerk')?.remove(); $('veil').hidden = true; toast(ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; hud();
+  $('feuerwerk')?.remove(); $('veil').hidden = true; toast(!save.hilfe ? 'Neu: Die Glühlampe gibt dir einen Tipp, das Pluszeichen einmal je Level einen Platz mehr auf der Bahn.' : ALL[n - 1].h || (n % 10 === 1 ? 'Kapitel ' + WORLDS[ALL[n - 1].w].name : ''), 7500); $('bTurn').hidden = !g.lever; if (!save.hilfe) { save.hilfe = 1; keep(); } hud();
 }
 const ringAdj = k => (turned ? ['oberen', 'unteren'] : ['linken', 'rechten'])[k];
 const ringNom = k => ringAdj(k).slice(0, -1); // „der obere Ring“
@@ -263,27 +297,27 @@ function pressJar() {
 function pressRail() {
   if (over || !g.rail || g.pout) return; snd.wake(); const u = board.userData.rail.userData, glow = c => { u.glow.material.color.set(c); u.k = 1; dirty = 3; };
   if (!canRail(g)) { snd.nope(); glow('#ff3b2f'); return toast(g.pin.length || g.abs.some(Boolean) ? 'Warte kurz, es fährt noch etwas aufs Abstellgleis.' : 'Die Bahn ist voll. Für die Rückfahrt braucht es mindestens einen freien Platz.', 2800); }
-  if (g.park.length) { push(); toast(''); tap(g, g.tr.n + 2); glow('#12cfff'); } else { tap(g, g.tr.n + 2); snd.lever(); toast(g.sig ? 'Signal an: Was du als Nächstes kippst, fährt aufs Abstellgleis.' : 'Signal aus.', 2600); } hud(); dirty = 3;
+  if (g.park.length) { push(); toast(''); tap(g, g.tr.n + 2); glow('#12cfff'); } else { ratlos(); tap(g, g.tr.n + 2); snd.lever(); toast(g.sig ? 'Signal an: Was du als Nächstes kippst, fährt aufs Abstellgleis.' : 'Signal aus.', 2600); } hud(); dirty = 3;
 }
 function pressMag() {
   if (over) return; snd.wake(); const u = board.userData.magnet.userData, glow = c => { u.glow.material.color.set(c); u.k = 1; dirty = 3; };
   if (!canTap(g, g.tr.n + 3)) { snd.nope(); glow('#ff3b2f'); const c = g.load.find(c => c && !g.won.some(w => w.c === c)); return toast(c ? `Der Magnet lädt sich auf, sobald ${NAMES[c]} fertig ist.` : 'Der Magnet ist verbraucht.', 2800); }
-  tap(g, g.tr.n + 3); snd.lever(); toast(g.arm ? 'Tippe eine Röhre an: Alle vier Murmeln ihrer vordersten Farbe fliegen zum Magneten.' : 'Magnet aus.', 4000); dirty = 3;
+  ratlos(); tap(g, g.tr.n + 3); snd.lever(); toast(g.arm ? 'Tippe eine Röhre an: Alle vier Murmeln ihrer vordersten Farbe fliegen zum Magneten.' : 'Magnet aus.', 4000); dirty = 3;
 }
-function push() { if (hinten) hinten.neu = false; const c = copy(g); c.arm = 0; c.pend.fill(0); c.abs.fill(0); c.jout = c.pout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }
+function push() { ratlos(); if (hinten) hinten.neu = false; const c = copy(g); c.arm = 0; c.pend.fill(0); c.abs.fill(0); c.jout = c.pout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
   if (dreh || wendet(g)) return; if (t === -2) return turn(); if (t === -3) return g.load.length ? pressMag() : g.rail ? pressRail() : pressJar();
   if (over || t < 0) return; snd.wake();
   if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
   if (g.veil[t]) { snd.nope(); toast(g.veil[t] === BEREICH ? 'Dieser Bereich ist abgeschlossen. Lege die Murmel mit dem goldenen Schlüssel frei.' : `Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
-  if (g.arm) { if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); return toast(g.tubes[t].length ? 'Warte kurz, bis alle Murmeln liegen.' : 'Diese Röhre ist leer. Wähle eine mit Murmeln.', 2200); } push(); toast(''); tap(g, t, event); flash(t, '#39e0ff'); hud(); return; }
+  if (g.arm) { if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); return toast(g.tubes[t].length ? 'Warte kurz, bis alle Murmeln liegen.' : 'Diese Röhre ist leer. Wähle eine mit Murmeln.', 2200); } push(); toast(''); tap(g, t, event); flash(t, '#39e0ff'); hud(); return; } 
   const why = g.wippe[t] && g.tubes[t].length && !full(g) && !g.lock[t] ? !ruht(g) ? 'Warte kurz, bis alle Murmeln liegen. Dann stellt sich die Wippe ein.' : gesperrt(g, t) ? 'Diese Seite der Wippe ist zu leicht. Sie kippt nur, wenn ihre vorderste Murmel direkt zu einer gleichen rollen kann.' : '' : waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : g.due[t] ? 'Warte kurz, die Röhre dreht sich gleich um.' : '';
   if (why) { snd.nope(); flash(t, '#ff3b2f'); return toast(why, 2600); }
   if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); if (g.tubes[t].length) toast(blocked(g, t) ? g.tr.rings < 2 ? 'Die Bahn ist voll.' : `Der ${ringNom(+g.cross)} Ring ist voll.${room(g, 1 - g.cross) > 0 ? ' Stell die Weiche um oder schaff dort Platz.' : ''}` : schwer(g, g.tubes[t].at(-1)) && frei(g) < 2 ? 'Die Stahlkugel braucht zwei freie Plätze auf der Bahn.' : kette(g, g.tubes[t].at(-1)) ? 'Diese Murmel hängt an der Kette. Leg erst ihr Gegenstück frei.' : !(g.tubes[t].at(-1) & ICE) ? 'Warte, bis die Zwillingsröhre fertig gekippt ist.' : 'Diese Murmel steckt im Eis. Mach erst eine Röhre fertig.', 2200); return; }
   push(); toast('');
   tap(g, t); flash(t, '#12cfff'); if (navigator.vibrate) try { navigator.vibrate(8); } catch { } hud();
 }
-function undo() { if (!hist.length) return; if (hinten) hinten.neu = false; toast(''); $('veil').hidden = true; const m = g.moves; build(hist.pop()); g.moves = m; hud(); snd.tick(); }
+function undo() { if (!hist.length) return; if (hinten) hinten.neu = false; toast(''); const rest = weg - 1; ratlos(); $('veil').hidden = true; const m = g.moves; build(hist.pop()); g.moves = m; hud(); snd.tick(); if (rest > 0) { weg = rest; $('bUndo').classList.add('puls'); toast(rest === 1 ? 'Noch einen Zug zurück.' : `Noch ${rest} Züge zurück.`, 4000); } }
 const glows = [];
 function flash(t, color) { const w = board.userData.tubes[t].userData.glow; w.material.color.set(color); w.userData.k = 1; glows.push(w); dirty = 3; }
 
@@ -292,7 +326,7 @@ function hud() {
   $('lvl').textContent = save.lvl > LEVELS.length ? 'Probe ' + (save.lvl - LEVELS.length) : ALL[save.lvl - 1].rs ? save.lvl + (g.hinten ? ' · vorn' : ' · hinten') : 'Level ' + save.lvl; const n = g.cups.filter(m => m > 0).length, b = g.cups.filter(m => m === STONE).length, C = g.cups.length;
   const two = g.tr.rings > 1, H = C / g.tr.rings, part = r => { const a = g.cups.slice(r * H, (r + 1) * H), n = a.filter(m => m > 0).length, w = a.filter(m => gewicht(m) >= 0).length, b = a.filter(m => m === STONE).length, z = a.map(barred).filter(Boolean); return a.map((_, i) => i >= H - z.length ? `<i class="z" style="background:${pipBg(z[i - H + z.length])}"></i>` : `<i class="${i < n ? 'f' : i < n + w ? 'g' : i >= H - z.length - b ? 's' : ''}"></i>`).join(''); };
   $('pips').innerHTML = part(0) + (two ? '<b></b>' + part(1) : ''); $('track').classList.toggle('warn', two ? [0, 1].some(r => g.cups.slice(r * H, (r + 1) * H).every(Boolean)) : g.cups.filter(Boolean).length >= C - 1 && n > 0); $('pips').className = C > 6 ? 'many' : '';
-  $('track').setAttribute('aria-label', `${n + g.cups.filter(m => gewicht(m) >= 0).length} von ${C} Schalen auf der Bahn belegt${b ? `, ${b} durch Steine blockiert` : ''}${g.cups.some(barred) ? `, ${g.cups.filter(barred).length} noch gesperrt` : ''}`); $('bUndo').disabled = !hist.length;
+  $('track').setAttribute('aria-label', `${n + g.cups.filter(m => gewicht(m) >= 0).length} von ${C} Schalen auf der Bahn belegt${b ? `, ${b} durch Steine blockiert` : ''}${g.cups.some(barred) ? `, ${g.cups.filter(barred).length} noch gesperrt` : ''}`); $('bUndo').disabled = !hist.length; $('bPlatz').classList.toggle('leer', !platzFrei());
   board.userData.chevs.forEach(c => c.rotation.z = g.dir > 0 ? 0 : Math.PI); $('turnT').textContent = 'nach ' + ringName(+g.cross); $('bTurn').querySelector('svg').style.transform = `rotate(${(turned ? -90 : 180) + (g.cross ? 180 : 0)}deg)`; $('bTurn').setAttribute('aria-label', 'Weiche, zeigt nach ' + ringName(+g.cross));
 }
 let tt; function toast(s, ms = 2500) { clearTimeout(tt); const e = $('toast'); if (!s) return e.classList.remove('show'); e.textContent = s; e.classList.add('show'); tt = setTimeout(() => e.classList.remove('show'), ms); }
@@ -312,13 +346,13 @@ function feuerwerk() {
 }
 function finish() {
   if (won(g)) {
-    over = true; const n = save.lvl, b = save.best[n], rec = !b || g.moves < b; if (rec && n <= LEVELS.length) save.best[n] = g.moves; if (n <= LEVELS.length) save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length, probe = n > LEVELS.length, k = !probe && (n % 10 === 0 || last) ? (n - 1) / 10 | 0 : -1; if (last || n === 500) feuerwerk();
+    over = true; const n = save.lvl, b = save.best[n]; if (save.plus?.n === n) delete save.plus; const rec = !b || g.moves < b; if (rec && n <= LEVELS.length) save.best[n] = g.moves; if (n <= LEVELS.length) save.open = Math.max(save.open, Math.min(LEVELS.length, n + 1)); keep(); snd.fanfare(); const last = n === LEVELS.length, probe = n > LEVELS.length, k = !probe && (n % 10 === 0 || last) ? (n - 1) / 10 | 0 : -1; if (last || n === 500) feuerwerk();
     // Kapitelende: das Andenken der Welt überreichen
     const titel = last ? `Alle ${LEVELS.length} Level geschafft!` : k < 0 ? 'Geschafft!' : kapitel(k).name + ' geschafft!', text = n === 500 ? '<p>Du hast den Goldenen Palast erobert und jede Murmel an ihren Platz gebracht. Respekt! Jetzt wartet die Weltreise auf dich.</p>' : last ? '<p>Du bist am Ende des Weges angekommen. Die Reise geht bald weiter.</p>' : '';
     card(`${k < 0 ? `<h2>${titel}</h2>` : `<div class="kopf voll"><span class="mund">${bild(k, 54)}</span><div><h2>${titel}</h2><p>Dein Andenken: ${ANDENKEN[k][0]}</p></div></div>`}${text}<p>${g.moves} Züge${probe ? '.' : rec ? (b ? ', neuer Bestwert!' : '.') : `, dein Bestwert ist ${b}.`}</p><div class="row"><button class="alt" data-a="again">Nochmal</button>${k < 0 ? '' : `<button class="${last ? 'go' : 'alt'}" data-a="karte">Weltkarte</button>`}${last ? '' : '<button class="go" data-a="next">Weiter</button>'}</div>`, a => { start(a === 'again' || last ? n : n === ALL.length ? LEVELS.length + 1 : n + 1); if (a === 'karte') atlas(); });
   } else {
     over = true; snd.nope();
-    card(`<h2>${g.tr.rings < 2 && full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? g.tr.rings > 1 ? 'Beide Ringe sind voll, auch die Weiche hilft nicht mehr.' : 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button><button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? neu() : undo());
+    card(`<h2>${g.tr.rings < 2 && full(g) ? 'Die Bahn ist voll' : 'Nichts geht mehr'}</h2><p>${full(g) ? g.tr.rings > 1 ? 'Beide Ringe sind voll, auch die Weiche hilft nicht mehr.' : 'Keine Murmel passt mehr in eine Röhre.' : 'Keine Röhre lässt sich mehr kippen.'} Nimm ein paar Züge zurück oder fang neu an.</p><div class="row"><button class="alt" data-a="new">Neu</button>${platzFrei() ? '<button class="alt" data-a="platz">Extraplatz</button>' : ''}<button class="go" data-a="undo">Zug zurück</button></div>`, a => a === 'new' ? neu() : a === 'platz' ? extraplatz() : undo());
   }
 }
 function advance(dt) {
@@ -330,13 +364,14 @@ function advance(dt) {
   }
   pose(dt); grow(dt); drift(dt);
   for (let i = glows.length - 1; i >= 0; i--) { const w = glows[i]; w.userData.k -= dt * 2.5; w.material.opacity = Math.max(0, w.userData.k) * .6; if (w.userData.k <= 0) glows.splice(i, 1); }
-  board.userData.tubes.forEach((p, t) => { const w = p.userData.glow; if (t === sel || glows.includes(w)) return; const on = waits(g, t); if (on) w.material.color.set('#ffb300'); w.material.opacity = on ? .55 : 0; });
+  board.userData.tubes.forEach((p, t) => { const w = p.userData.glow; if (t === sel || t === ziel || glows.includes(w)) return; const on = waits(g, t); if (on) w.material.color.set('#ffb300'); w.material.opacity = on ? .55 : 0; });
   if (sel >= 0 && !glows.length) { const w = board.userData.tubes[sel].userData.glow; w.material.color.set('#12cfff'); w.material.opacity = .4; }
+  if (rat && !dreh) raten(dt); if (ziel >= 0) zeigen();
   // Festgefahren? Im Hintergrund prüfen, höchstens 3 ms je Bild, und dann nur einen Hinweis geben
   if (g.moves !== such.m || g !== such.g) such = { g, m: g.moves, p: null, fertig: false };
-  if (!over && !dreh && !such.fertig && settled(g) && !won(g) && !lost(g)) {
+  if (!over && !dreh && !rat && !such.fertig && settled(g) && !won(g) && !lost(g)) {
     such.p ??= sackgasse(copy(g)); const bis = performance.now() + 3; let r = {}; while (!r.done && performance.now() < bis) r = such.p.next();
-    if (r.done) { such.fertig = true; if (r.value) { snd.nope(); toast('Hier geht es nicht mehr weiter. Nimm ein paar Züge zurück oder fang neu an.', 6000); } }
+    if (r.done) { such.fertig = true; if (r.value) { snd.nope(); toast('Hier geht es nicht mehr weiter. Nimm ein paar Züge zurück oder hol dir einen Tipp.', 6000); } }
   }
   if (!over && (won(g) || lost(g))) { endT += dt; if (endT > 1.6) { endT = 0; finish(); } } else endT = 0;
 }
@@ -364,9 +399,9 @@ addEventListener('keydown', e => {
   const n = g.tr.n, d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
   if (d) { const s = sel; unsel(); sel = s < 0 ? 0 : (s + d + n) % n; e.preventDefault(); }
   else if ((e.key === ' ' || e.key === 'Enter') && sel >= 0 && e.target.tagName !== 'BUTTON') { press(sel); e.preventDefault(); }
-  else if (e.key === 'z' || e.key === 'Backspace') undo(); else if (e.key === 'w') turn(); else if (e.key === 'g') g.load.length ? pressMag() : g.rail ? pressRail() : pressJar();
+  else if (e.key === 'z' || e.key === 'Backspace') undo(); else if (e.key === 't') fragen(); else if (e.key === 'p') extraplatz(); else if (e.key === 'w') turn(); else if (e.key === 'g') g.load.length ? pressMag() : g.rail ? pressRail() : pressJar();
 });
-$('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = neu;
+$('bUndo').onclick = undo; $('bTurn').onclick = turn; $('bNew').onclick = neu; $('bTipp').onclick = fragen; $('bPlatz').onclick = extraplatz;
 // Offen ist ein Level, wenn das vorige gelöst ist; in den Einstellungen lassen sich alle öffnen
 const isOpen = n => save.all || n > LEVELS.length || n <= save.open || !!save.best[n - 1];
 const done = n => !!save.best[n] || n < save.open, KAP = Math.ceil(LEVELS.length / 10), REISE = 50; // REISE: erste Welt der Weltreise
@@ -395,4 +430,4 @@ $('bSet').onclick = () => { if (!over) settings(); };
 
 app.offline(() => { $('upd').hidden = false; }); $('upd').onclick = () => location.reload();
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
-if (manual) window.spiel = { atlas, ort, finish, save, get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n + 2 ? pressMag() : t > g.tr.n + 1 ? pressRail() : t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, card: () => !$('veil').hidden && $('card').textContent, settled: () => !dreh && settled(g), get dreh() { return dreh; }, draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };
+if (manual) window.spiel = { atlas, ort, finish, save, get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n + 2 ? pressMag() : t > g.tr.n + 1 ? pressRail() : t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, fragen, extraplatz, get ziel() { return ziel; }, get weg() { return weg; }, get rat() { return !!rat; }, card: () => !$('veil').hidden && $('card').textContent, settled: () => !dreh && settled(g), get dreh() { return dreh; }, draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };

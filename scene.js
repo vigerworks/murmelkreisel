@@ -84,7 +84,12 @@ export const WORLDS = [
   { name: 'Norwegen', bg: '#3f6f8f', plate: 'birch', groove: 'coral', rim: 'slate', env: .84, sun: '#eef7ff', power: 2.4, sky: '#d8efff', bits: ['#ffffff', .32, -.5] },
   { name: 'Hawaii', bg: '#1fa8b8', plate: 'oak', groove: 'pink', rim: 'teal', env: .84, sun: '#fff6d8', power: 2.7, sky: '#d8fbff', bits: ['#ffd1e6', .34, .3] },
   { name: 'Nepal', bg: '#8aa0c8', plate: 'cherry', groove: 'blue', rim: 'amber', env: .86, sun: '#fffaf0', power: 2.6, sky: '#eef3ff', bits: ['#ffffff', .32, -.6] },
-  { name: 'Madagaskar', bg: '#b98a3a', plate: 'stone', groove: 'moss', rim: 'walnut', env: .82, sun: '#ffeec0', power: 2.7, sky: '#fff0cc', bits: ['#ffe9a8', .3, .3] }
+  { name: 'Madagaskar', bg: '#b98a3a', plate: 'stone', groove: 'moss', rim: 'walnut', env: .82, sun: '#ffeec0', power: 2.7, sky: '#fff0cc', bits: ['#ffe9a8', .3, .3] },
+  { name: 'Portugal', bg: '#2f78b8', plate: 'birch', groove: 'terra', rim: 'blue', env: .84, sun: '#fff6de', power: 2.6, sky: '#e2f2ff', bits: ['#ffffff', .3, .3] },
+  { name: 'Irland', bg: '#3c9a5c', plate: 'ash', groove: 'moss', rim: 'walnut', env: .84, sun: '#fbffe8', power: 2.5, sky: '#e2ffea', bits: ['#d8ffb0', .32, -.4] },
+  { name: 'Südafrika', bg: '#d98a34', plate: 'oak', groove: 'coral', rim: 'ebony', env: .82, sun: '#fff0cc', power: 2.7, sky: '#ffeed0', bits: ['#ffe2a0', .3, .25] },
+  { name: 'Mongolei', bg: '#6fa3a8', plate: 'cherry', groove: 'citrus', rim: 'slate', env: .85, sun: '#fff8e6', power: 2.6, sky: '#e8fbff', bits: ['#ffffff', .3, -.6] },
+  { name: 'Kuba', bg: '#d9577f', plate: 'stone', groove: 'teal', rim: 'plum', env: .84, sun: '#fff0d8', power: 2.7, sky: '#ffe4ee', bits: ['#ffe08a', .32, .35] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -268,9 +273,9 @@ export function makeKit(renderer) {
       // Drehröhre: Der ganze Röhrenkörper hängt in seiner Mitte und kann sich überschlagen
       const swing = st.spin[i], hub = swing ? new T.Group() : null, body = swing ? new T.Group() : q; if (swing) { hub.position.z = mid; body.position.z = -mid; hub.add(body); q.add(hub); }
       const add = (geo, m, x, y, z, to = body) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
-      const tint = own ? disc(own, .35) : one ? mat.steel : swing ? mat.swing : st.flow[i] ? mat.flow : null, duo = st.twin[i] ? mat.gold : st.wippe[i] ? mat.wippe : null;
+      const tint = own ? disc(own, .35) : one ? mat.steel : swing ? mat.swing : st.flow[i] ? mat.flow : null, duo = st.twin[i] ? mat.gold : st.wippe[i] ? mat.wippe : null, zwei = st.zwei[i], leisten = [];
       add(new T.BoxGeometry(1.02, .09, len), mat.bed, 0, -.5, mid);
-      for (const s of [-1, 1]) add(new T.BoxGeometry(duo ? .17 : tint ? .14 : .07, duo ? .34 : .26, len), duo || tint || mat[W.groove], s * .54, duo ? -.38 : -.42, mid);
+      for (const s of [-1, 1]) leisten.push(add(new T.BoxGeometry(zwei ? .2 : duo ? .17 : tint ? .14 : .07, zwei || duo ? .36 : .26, len), duo || tint || mat[W.groove], s * .54, zwei || duo ? -.36 : -.42, mid));
       const gl = add(new T.CylinderGeometry(.5, .5, len, 28, 1, true), tubeMat, 0, 0, mid); gl.rotation.x = Math.PI / 2; gl.castShadow = gl.receiveShadow = false; gl.renderOrder = 3;
       if (swing) { // beide Enden gleich, dazu Achse mit Zahnrädern und feste Lagerböcke
         add(new T.TorusGeometry(.5, .1, 10, 32), tint, 0, 0, len); add(new T.CylinderGeometry(.5, .5, .06, 28), mat[W.rim], 0, 0, len + .2, q).rotation.x = Math.PI / 2;
@@ -292,6 +297,8 @@ export function makeKit(renderer) {
       if (own) { // Farbknauf auf dem Röhrenende
         const d = add(new T.CylinderGeometry(.34, .4, .2, 24), mat.brass, 0, .6, len - .02), b = marble(own, symbols); b.position.set(0, .95, len - .02); b.scale.setScalar(.8); b.children.forEach(c => { if (c.isSprite) c.userData.turn = p.rotation.y; }); q.add(b);
       }
+      // Zweifarbenröhre: jede Leiste in einer Farbe, am Ende zwei kleine Murmeln. Links im Bild ist immer dieselbe Seite wie die Murmel darüber
+      const punkte = []; if (zwei) { const zs = len - .02 + .5 * Math.max(0, mo.dx); /* unten im Bild weiter außen, sonst verdeckt das Schild die hinterste Murmel */ add(new T.BoxGeometry(1.3, .16, .62), mat.white, 0, .56, zs); [-1, 1].forEach((s, k) => { const c = zwei[k % zwei.length], b = marble(c, symbols); leisten[k].material = disc(c, .5); b.position.set(s * .32, .86, zs); b.scale.setScalar(.66); b.children.forEach(x => { if (x.isSprite) x.userData.turn = p.rotation.y; }); q.add(b); punkte.push({ c, b, l: leisten[k], n: mat[W.groove] }); }); }
       const bars = new T.Group(); if (one) { // Einbahnröhre: Gitter vor der Mündung, Pfeile zeigen nach draußen
         for (const x of [-.26, 0, .26]) add(new T.CylinderGeometry(.06, .06, x ? .84 : 1, 10), mat.steel, x, 0, 0, bars); add(new T.CylinderGeometry(.05, .05, .96, 10), mat.steel, 0, 0, 0, bars).rotation.z = Math.PI / 2; q.add(bars);
         add(new T.CylinderGeometry(.5, .5, .1, 32), mat.sign, 0, .62, len - .05); add(new T.BoxGeometry(.66, .06, .17), mat.white, 0, .68, len - .05).userData.level = p.rotation.y; // Zeichen „Einfahrt verboten“
@@ -321,7 +328,7 @@ export function makeKit(renderer) {
         const b = new T.Group(); b.position.set(0, .62, len + .5); deckG.add(b); const d = new T.Mesh(new T.CylinderGeometry(.44, .48, .16, 32), mat.gold); d.castShadow = true; b.add(d);
         for (const [z, w] of [[-.13, .5], [.13, .5]]) { const s = new T.Mesh(new T.BoxGeometry(w, .04, .15), mat.dark); s.position.set(0, .09, z); b.add(s); }
       }
-      p.userData = { q, deckG, hub, mid, flow: !!st.flow[i], spin: 0, ck, gate, glow, bars, hatch, slats, bulb, door: st.flap[i] === 2 ? 0 : 1, rise: veil ? 0 : 1, len, idle, ang: idle, seal: 0 }; return p;
+      p.userData = { q, punkte, deckG, hub, mid, flow: !!st.flow[i], spin: 0, ck, gate, glow, bars, hatch, slats, bulb, door: st.flap[i] === 2 ? 0 : 1, rise: veil ? 0 : 1, len, idle, ang: idle, seal: 0 }; return p;
     });
     let tunnel = null; if (TW) {
       const X = -hu - TW / 2 + .22, put = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };

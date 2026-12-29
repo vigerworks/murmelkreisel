@@ -110,6 +110,14 @@ for (let ph = 0; ph < 12; ph += 1.7) {
   g = make({ s: 'oval', c: 4, wi: [2, 1, 0, 0, 0, 0], n: [[0, 2, 1, 0]], t: [[1, 1, 3], [3, 2], [], [], [], []] }, ph); assert.ok(canTap(g, 1), 'gibt nach');
   g = make(lv, ph); g.lock[0] = true; assert.equal(neigung(g, 1), 0, 'eingerastet');
 }
+// Zweifarbenröhre: nimmt nur ihre Farben, leer sogar zuerst; fertige Farben fallen weg, zum Schluss ist sie frei
+for (let ph = 0; ph < 12; ph += 1.7) {
+  let g = make({ s: 'oval', c: 4, zf: [0, 0, 0, 0, [1, 2], 0], t: [[2, 3], [3, 1], [3, 1, 2], [2, 1, 1], [], []] }, ph), ev = []; assert.ok(tap(g, 1)); rest(g); assert.equal(colors(g.tubes[3]), '2111'); assert.ok(tap(g, 0)); rest(g); assert.ok(!colors(g.tubes[4]).includes('3'), 'die 3 hat ein anderes Ziel');
+  g = make({ s: 'oval', c: 4, zf: [0, 0, 0, 0, [1, 2], 0], t: [[3, 1], [3, 1, 3], [2, 1, 3], [2, 2], [], []] }, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(colors(g.tubes[4]), '1', 'leer nimmt sie ihre Farbe zuerst'); assert.ok(tap(g, 1)); rest(g); assert.ok(!colors(g.tubes[4]).includes('3'));
+  g = make({ s: 'dreieck', c: 4, zf: [0, 0, 0, 0, 0, 0, 0, [1, 2]], t: [[3, 1, 1], [1, 1], [2, 2, 2], [3, 3], [2], [3], [], []] }, ph); assert.ok(tap(g, 0)); while (!settled(g)) step(g, DS, e => { if (e === 'zwei') ev.push(e); });
+  assert.equal(g.done, 1); assert.equal(ev.length, 1); assert.deepEqual(g.zwei[7], [2]); assert.ok(tap(g, 4)); rest(g); assert.equal(g.zwei[7], 0, 'beide Farben fertig: frei');
+  for (const c of [1, 4]) { g = make({ s: 'oval', c, zf: [0, 0, 0, 0, 0, [1, 2]], t: [[1, 1, 1, 3], [1, 2, 1, 2], [2, 1, 2, 1], [1, 2, 1, 4], [2, 1, 2, 4], []], r: [1, 0, 0, 0, 0, 0] }, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(colors(g.tubes[5]), c === 1 ? '3' : '', 'andere Farbe nur bei voller Bahn'); }
+}
 // Wendebrett: Vorn sind 1 und 2 fertig, dann dreht es sich; die beiden 3er von vorn liegen hinten in Röhre 4, Zähler und fertige Farben bleiben
 for (let ph = 0; ph < 12; ph += 1.7) {
   const lv = { s: 'oval', c: 5, t: [[1, 1, 1], [2, 2, 2], [3, 1], [3, 2], [], []], mit: [3, 4], rs: { s: 'quadrat', c: 4, t: [[4, 4, 3], [4, 4], [3], [], [], [], [], []] } };
