@@ -68,7 +68,7 @@ export function weit(lv, offen, max = 500) {
   }
   weit.alles = !todo.length; return best; // alles: wirklich jede Stellung geprüft
 }
-const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i; i--) { const j = R(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
+const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = R(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
 // p: s Form, n Röhren, f Farben, c Schalen, e leere Röhren, k3/k5 Zahl kurzer und langer Röhren, hid, ice, lock, d,
 // vf/ve gefüllte und leere verborgene Röhren (ve zählt zu e), one Einbahnröhren, twin Zwillingspaare, b Steine,
 // chain Länge einer Kette verborgener Röhren (in vf enthalten), flap Klappenröhren, order feste Reihenfolge, spin Drehröhren, grow gesperrte Schalen, flow Durchlaufröhren, jar Plätze im Sammelglas, rail Plätze auf dem Abstellgleis, muster Paare aus einfarbiger und gestreifter Sorte,

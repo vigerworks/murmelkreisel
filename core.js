@@ -234,7 +234,12 @@ const angekettet = (g, t) => g.chains.length > 0 && !g.flow[t] && g.tubes[t].len
 // Zweifarbenröhre: ihre Farben immer. Andere nur im Notfall: Ist die Bahn voll, darf eine, die sonst nirgends hinkann, zu ihresgleichen;
 // in die leere Röhre darf dann die Farbe, von der am meisten kreisen (damit nicht der Zeitpunkt entscheidet).
 // Vorab gemessen: Ohne Notfall war die Röhre in 20 bis 45 % der knappen Partien allein schuld am Festfahren, mit einem Notfall schon bei freier Bahn bewirkte sie fast nichts, so sind es 0 bis 5 %
-const notfarbe = g => { let b = 0, bn = 0; for (let c = 1; c < 15; c++) { let n = 0; for (const m of g.cups) if (m > 0 && col(m) === c) n++; if (n > bn && !g.tubes.some((a, u) => (!g.zwei[u] || g.zwei[u].includes(c)) && takes(g, u, c) && (!a.length || (g.flow[u] ? col(a[0]) : top(a)) === c))) { bn = n; b = c; } } return b; };
+const notfarbe = g => { // bei Gleichstand die Farbe mit der kleinsten Murmelnummer: Das hängt weder am Zeitpunkt noch an den ausgelosten Farben
+  let b = 0, bn = 0, bi = 0; for (let c = 1; c < 15; c++) {
+    let n = 0, i = 1e9; for (const m of g.cups) if (m > 0 && col(m) === c) { n++; i = Math.min(i, id(m)); }
+    if (n && (n > bn || n === bn && i < bi) && !g.tubes.some((a, u) => (!g.zwei[u] || g.zwei[u].includes(c)) && takes(g, u, c) && (!a.length || (g.flow[u] ? col(a[0]) : top(a)) === c))) { bn = n; b = c; bi = i; }
+  } return b;
+};
 const darf = (g, t, c) => g.zwei[t].includes(c) || full(g) && (g.tubes[t].length ? top(g.tubes[t]) === c : notfarbe(g) === c);
 const takes = (g, t, c) => there(g, t) && !angekettet(g, t) && g.flap[t] !== 2 && !g.oneway[t] && !g.pend[t] && g.tubes[t].length < g.cap[t] && (!g.only[t] || g.only[t] === c) && (!g.zwei[t] || darf(g, t, c));
 // Passt genau: gleiche Farbe liegt oben, oder leere Röhre mit Farbschloss in dieser Farbe

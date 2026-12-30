@@ -31,17 +31,18 @@
 - Kettenmurmeln (ab Level 551): Zwei Murmeln hängen zusammen und rollen erst, wenn beide ganz vorn liegen. Bis dahin rollt auch nichts auf sie. Dann springt die Kette für immer auf
 - Glastunnel (ab Level 601): Wartende Röhren am Brettrand. Ist eine Röhre fertig und liegt alles, nimmt die nächste genau ihren Platz ein
 - Wendebrett (ab Level 651): Ist die Vorderseite gelöst, dreht sich das ganze Brett um. Eine Farbe (Goldband im Glas) liegt auf beiden Seiten; was vorn davon liegt, wandert mit. „Neu“ startet hinten nur die Rückseite, direkt noch einmal gedrückt das ganze Level
-- Bahnformen: Oval, Kreis, Bohne, Acht, Doppelring, ab 551 auch Herz, Quadrat und Rechteck (die letzten beiden mit drei Reihen Röhren: oben, im Innern, unten), ab 612 das Kleeblatt
+- Bahnformen: Oval, Kreis, Bohne, Acht, Doppelring, ab 551 auch Herz, Quadrat und Rechteck (die letzten beiden mit drei Reihen Röhren: oben, im Innern, unten), ab 612 das Kleeblatt, ab 751 das Dreieck
 - Weltkarte: Ein Weg führt durch alle Welten, für jedes geschaffte Kapitel gibt es ein Andenken
 - Hilfen: Die Glühlampe zeigt den nächsten sinnvollen Zug für die aktuelle Stellung (unbegrenzt), in einer Sackgasse die Zahl der Züge zurück. Das Pluszeichen schaltet einmal je Level (Wendebrett: je Seite) einen Platz mehr auf der Bahn frei
 - Jedes Level startet in zufälligen Farben, das Rätsel bleibt gleich („Neu“ behält die Farben)
 - Wippe (ab Level 701): Zwei Röhren hängen an einem Balken, nur die schwerere lässt sich kippen (grüne Lampe), bei Gleichstand beide; die leichtere auch dann, wenn ihre vorderste Murmel direkt zu einer gleichfarbigen kann oder sonst nichts mehr geht. Eine Stahlkugel wiegt doppelt
-- 750 Level in 75 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine, Schatzinsel, Galaxie, Wolkenkratzer, Regenbogen, Goldener Palast, dann die Weltreise mit Ägypten, Venedig, Kenia, Indien, Island, Griechenland, Schottland, Mexiko, China, Brasilien, Japan, Kanada, Australien, Türkei, Peru, Frankreich, Marokko, Thailand, Neuseeland, Finnland, Spanien, Norwegen, Hawaii, Nepal, Madagaskar
+- Zweifarbenröhre (ab Level 751): nimmt nur Murmeln ihrer zwei Farben auf, andere nur im Notfall, wenn die Bahn voll ist und sie sonst nirgends hinkönnen. Leer zieht sie ihre Farben zuerst an. Fertige Farben fallen weg, danach ist sie frei
+- 800 Level in 80 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine, Schatzinsel, Galaxie, Wolkenkratzer, Regenbogen, Goldener Palast, dann die Weltreise mit Ägypten, Venedig, Kenia, Indien, Island, Griechenland, Schottland, Mexiko, China, Brasilien, Japan, Kanada, Australien, Türkei, Peru, Frankreich, Marokko, Thailand, Neuseeland, Finnland, Spanien, Norwegen, Hawaii, Nepal, Madagaskar, Portugal, Irland, Südafrika, Mongolei, Kuba
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
 
-Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück, `W` stellt beim Doppelring die Weiche, `G` kippt das Sammelglas oder bedient Abstellgleis und Magnet.
+Maus, oder Pfeiltasten zum Wählen und Leertaste zum Kippen, `Z` nimmt zurück, `W` stellt beim Doppelring die Weiche, `G` kippt das Sammelglas oder bedient Abstellgleis und Magnet. `T` gibt einen Tipp, `P` schaltet den Extraplatz frei.
 
 ## Starten
 
@@ -60,10 +61,11 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 750 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 800 Level mit geprüfter Lösung (erzeugt) |
 | `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `karte.js` | Weltkarte mit Stationen und Andenken |
+| `hilfe.js` | Tipps: sucht von der aktuellen Stellung aus einen Weg zum Ziel |
 | `game.js` | Ablauf, Eingabe, Oberfläche |
 | `app.js`, `manifest.webmanifest`, `icons/` | Installation als App |
 | `sw.js` | Offline-Speicher, erzeugt mit `tools/sw.mjs` |
