@@ -1,6 +1,6 @@
 // Ablauf, Eingabe und Darstellung
 import { T, makeKit, BALL, WORLDS, NAMES, COLORS, PLAIN } from './scene.js';
-import { DS, neigung, gesperrt, ruht, alle, umfaerben, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, wendet, barred, STONE, ICE, schwer, frei, gewicht, kette } from './core.js';
+import { DS, neigung, gesperrt, ruht, alle, umfaerben, at, make, copy, cup, atHome, tap, canTap, canJar, canRail, BEREICH, WEG, canDisc, JAR, step, settled, won, lost, sackgasse, full, blocked, room, id, slot, tubeLen, waits, wendet, barred, STONE, ICE, schwer, frei, gewicht, kette } from './core.js';
 import { tipp } from './hilfe.js';
 import { LEVELS } from './levels.js';
 import { PROBE } from './probe.js';
@@ -79,6 +79,12 @@ function place(m, x, y, z) { // Ziel setzen und Kugel passend zur Strecke abroll
 const DEEP = 1.9, UP = .33, ROLL = 160; // Neigung gekippt (Bogenmaß), Rollbeschleunigung
 // Wechsel zwischen Bahn und Röhre: Der Abstand zum neuen Ort (off) wird in HOP Sekunden abgebaut
 function shift(o) { o.off.copy(o.m.position).sub(target(o)); o.k = 0; }
+// Platz einer Röhre auf dem Brett. Auf dem Drehteller wandert er beim Drehen im Halbkreis und hebt dabei ab, damit nichts anstößt (h)
+const halb = { x: 0, z: 0, dx: 0, dz: 0, h: 0 };
+function stelle(t) {
+  const m = board.userData.ort[t], q = board.userData.teller.find(q => q.k > 0 && (q.t === t || q.u === t)); if (!q) return m;
+  const e = q.k * q.k * (3 - 2 * q.k), c = Math.cos(e * Math.PI), s = Math.sin(e * Math.PI), x = m.x - q.x, z = m.z - q.z; halb.x = q.x + x * c + z * s; halb.z = q.z - x * s + z * c; halb.dx = m.dx * c + m.dz * s; halb.dz = m.dz * c - m.dx * s; halb.h = Math.sin(e * Math.PI) * 1.25; halb.a = e * Math.PI; return halb;
+}
 function target(o) {
   if (o.cup >= 0) { const [s, ring] = cup(g, o.cup), [x, z, y] = at(g.tr, s, 0, ring); return goal.set(x, kit.CY + y, z); }
   if (o.jar) { // im Sammelglas; beim Kippen neigt es sich zur Bahn
@@ -86,19 +92,20 @@ function target(o) {
   }
   if (o.park) { const J = g.tr.jar, q = board.userData.rail, [x, z] = q.userData.at[o.park - 1], c = Math.cos(q.rotation.y), s = Math.sin(q.rotation.y); return goal.set(J.x + x * c + z * s, .9, J.z - x * s + z * c); }
   if (o.path > 0) { // über die Schienen nach hinten zur Durchlaufröhre
-    const m = g.tr.tubes[o.t], u = board.userData.tubes[o.t].userData, k = 1 - o.path, r = .1 + k * (u.len + .1), a = u.ang; return goal.set(m.x + m.dx * (Math.cos(a) * r - Math.sin(a) * 1.02), kit.MY + Math.sin(a) * r + Math.cos(a) * 1.02, m.z + m.dz * (Math.cos(a) * r - Math.sin(a) * 1.02));
+    const m = stelle(o.t), u = board.userData.tubes[o.t].userData, k = 1 - o.path, r = .1 + k * (u.len + .1), a = u.ang; return goal.set(m.x + m.dx * (Math.cos(a) * r - Math.sin(a) * 1.02), kit.MY + Math.sin(a) * r + Math.cos(a) * 1.02, m.z + m.dz * (Math.cos(a) * r - Math.sin(a) * 1.02));
   }
-  const a = board.userData.tubes[o.t].userData.ang, m = g.tr.tubes[o.t], u = board.userData.tubes[o.t].userData; let d = o.d, h = 0;
+  const a = board.userData.tubes[o.t].userData.ang, m = stelle(o.t), u = board.userData.tubes[o.t].userData; let d = o.d, h = 0;
   if (u.spin > 0) { const f = u.spin * Math.PI, e = o.d - u.mid; d = u.mid + e * Math.cos(f); h = e * Math.sin(f) + lift(u); } // Röhre überschlägt sich gerade
-  const r = Math.cos(a) * d - Math.sin(a) * h; return goal.set(m.x + m.dx * r, kit.MY + Math.sin(a) * d + Math.cos(a) * h - DEEP * (1 - u.rise) + (u.hoch || 0), m.z + m.dz * r);
+  const r = Math.cos(a) * d - Math.sin(a) * h; return goal.set(m.x + m.dx * r, kit.MY + Math.sin(a) * d + Math.cos(a) * h - DEEP * (1 - u.rise) + (u.hoch || 0) + (m.h || 0), m.z + m.dz * r);
 }
 const lift = u => Math.sin(u.spin * Math.PI) * (u.mid + .1); // so hoch muss die Drehröhre, damit sie nicht ans Brett stößt
 // Röhren neigen und Murmeln darin rollen lassen; sie stoßen an Ende, Nachbarn, Riegel und Mündung an
 function roll(dt) {
+  for (const q of board.userData.teller) if (q.k > 0) { q.k = Math.max(0, q.k - dt / .55); for (const t of [q.t, q.u]) { const m = stelle(t), p = board.userData.tubes[t], a = board.userData.ort[t]; p.position.set(m.x, 0, m.z); p.rotation.y = Math.atan2(a.dx, a.dz) + (m.a && q.k > 0 ? m.a : 0); } if (q.k <= 0 && q.ende) q.o.visible = false; }
   board.userData.tubes.forEach((p, t) => {
     const u = p.userData, list = inTube[t], pend = g.pend[t], cap = g.cap[t]; u.ang += ((pend ? UP : u.idle) - u.ang) * (1 - Math.exp(-dt * 12)); u.q.rotation.x = -u.ang;
     if (u.delay > 0) { if ((u.delay -= dt) <= 0 && u.sofort) { u.rise = 1; u.sofort = false; } } else if (u.rise < 1 && !g.veil[t]) u.rise = Math.min(1, u.rise + dt / .55); // Klappe auf, Röhre fährt hoch
-    p.visible = u.rise > 0; p.position.y = -DEEP * (1 - u.rise) + (u.hoch || 0); if (u.hatch?.userData.schild) u.hatch.userData.schild.rotation.y = -board.rotation.y - p.rotation.y; if (u.hatch) { u.hatch.visible = u.rise < .4; u.hatch.scale.x = Math.max(.01, 1 - u.rise * 2.5); } u.bars.visible = !pend;
+    p.visible = u.rise > 0 && !u.weg; p.position.y = -DEEP * (1 - u.rise) + (u.hoch || 0) + (stelle(t).h || 0); if (u.hatch?.userData.schild) u.hatch.userData.schild.rotation.y = -board.rotation.y - p.rotation.y; if (u.hatch) { u.hatch.visible = u.rise < .4; u.hatch.scale.x = Math.max(.01, 1 - u.rise * 2.5); } u.bars.visible = !pend;
     if (u.bulb) { const on = g.flap[t] === 1; u.door += ((on ? 1 : 0) - u.door) * (1 - Math.exp(-dt * 11)); u.slats.forEach(o => o.position.z = o.userData.z[0] + (o.userData.z[1] - o.userData.z[0]) * u.door); u.bulb.material.color.set(on ? '#2ee06a' : '#ff2a2a'); u.bulb.material.emissive.set(on ? '#0f9a3c' : '#b00000'); }
     if (u.spin > 0) { u.spin = Math.max(0, u.spin - dt / .55); u.hub.rotation.x = -u.spin * Math.PI; u.hub.position.y = lift(u); if (u.spin > 0) return; }
     if (u.deckG) u.deckG.visible = !!g.deck[t];
@@ -152,6 +159,12 @@ function grow(dt) { for (const f of trophies) if (f.k < 1) { f.wait -= dt; if (f
 const place0 = (c, k) => g.home.length ? g.home.indexOf(c) : k; // Mulde: beim Doppelring die der Farbe
 function trophy(c, k, wait) { const b = kit.marble(c, save.sym), [x, y, z] = board.userData.bowl(k, board.userData.colors); b.position.set(x, y, z); b.scale.setScalar(wait ? .01 : .78 * board.userData.mass); b.children.forEach(s => { if (s.isSprite) s.position.copy(upL); }); board.add(b); if (wait) trophies.push({ m: b, k: 0, wait }); }
 
+// Röhre samt Inhalt nach oben wegfliegen lassen, ihr Platz wird gleich neu besetzt
+function fort(t, zu) {
+  const p = board.userData.tubes[t], u = p.userData; u.ck.visible = !!zu; u.seal = 0; p.traverse(o => { o.sd = o.userData; o.userData = {}; }); const o = p.clone(); p.traverse(x => { x.userData = x.sd; delete x.sd; }); board.add(o); ghosts.push({ o, k: 0, y: o.position.y });
+  for (const b of inTube[t]) { balls.delete(b.key); const a = b.m.position.clone(); flying.push({ m: b.m, a, b: a.clone().setY(a.y + 5), h: 0, k: 0, s: .55 }); } inTube[t] = [];
+}
+
 /* ---------- Ereignisse aus dem Spielkern ---------- */
 function event(e, t, m) {
   if (e === 'out') { const o = inTube[t].pop(); o.path = 0; o.cup = g.cups.indexOf(m); shift(o); snd.tick(); }
@@ -167,9 +180,12 @@ function event(e, t, m) {
   if (e === 'stone') { const q = board.userData.stones[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.stones[t] = null; } snd.crack(); }
   if (e === 'open') { const q = board.userData.lids[t]; if (q) { melting.add({ m: q, s: 1 }); board.userData.lids[t] = null; } snd.lever(); toast('Ein weiterer Platz auf der Bahn ist frei.', 2000); }
   if (e === 'deck') { // obere Röhre fliegt weg, die untere fährt hoch (m: die obere war fertig)
-    const p = board.userData.tubes[t], u = p.userData; u.ck.visible = !!m; u.seal = 0; p.traverse(o => { o.sd = o.userData; o.userData = {}; }); const o = p.clone(); p.traverse(x => { x.userData = x.sd; delete x.sd; }); board.add(o); ghosts.push({ o, k: 0, y: o.position.y });
-    for (const b of inTube[t]) { balls.delete(b.key); const a = b.m.position.clone(); flying.push({ m: b.m, a, b: a.clone().setY(a.y + 5), h: 0, k: 0, s: .55 }); } inTube[t] = []; u.ck.visible = false; u.rise = 0; if (!u.sofort) u.delay = 0; if (u.deckG) u.deckG.visible = false;
+    fort(t, m); const u = board.userData.tubes[t].userData; u.ck.visible = false; u.rise = 0; if (!u.sofort) u.delay = 0; if (u.deckG) u.deckG.visible = false;
     g.won = g.won.map(w => w.t === t ? { ...w, t: -1 } : w); g.tubes[t].forEach((x, j) => { lay(x, t, j); }); for (const b of inTube[t]) b.m.position.copy(target(b)); orient(); snd.lever();
+  }
+  if (e === 'teller') { // halbe Drehung: Die Inhalte sind im Spielkern schon getauscht. Ab 100: Die vordere war fertig, fliegt weg, und die hintere bleibt vorn
+    const ende = m > 99, u = m % 100, q = board.userData.teller.find(q => q.t === t), a = board.userData.tubes; if (ende) { fort(t, true); a[t].userData.ck.visible = false; a[u].userData.weg = q.ende = true; q.schild.visible = false; g.won = g.won.map(w => w.t === t ? { ...w, t: -1 } : w); }
+    [inTube[t], inTube[u]] = [inTube[u], inTube[t]]; for (const k of [t, u]) for (const o of inTube[k]) o.t = k; const w = a[t].userData.ang; a[t].userData.ang = a[u].userData.ang; a[u].userData.ang = w; q.k = 1; snd.lever();
   }
   if (e === 'nach') { // die nächste Röhre aus dem Tunnel fliegt zum Platz t, die übrigen rücken auf
     const w = wagen.find(w => !w.weg && w.nr === 0), tb = board.userData.tubes[t], u = tb.userData; if (w) { w.weg = true; fahre(w, { p: new T.Vector3(tb.position.x, kit.MY, tb.position.z), q: new T.Quaternion().setFromAxisAngle(Y, tb.rotation.y).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -u.idle)), s: 1 }, .62, 2.6); }
@@ -222,10 +238,10 @@ function raten(dt) { // je Bild höchstens 9 ms; gerechnet wird erst, wenn alles
   ratlos(); toast(''); const { zug, zurueck } = r.value;
   if (zurueck) { weg = zurueck; $('bUndo').classList.add('puls'); snd.tick(); return toast(`Von hier geht es nicht mehr weiter. Nimm ${zurueck === 1 ? 'einen Zug' : zurueck + ' Züge'} zurück.`, 6000); }
   if (zug === undefined) return toast('Hier finde ich keinen sicheren Weg. Ein Extraplatz oder „Neu“ hilft.', 5000);
-  ziel = zug; snd.tick(); const n = g.tr.n; board.add(zeiger); if (zug === n) toast('Stell zuerst die Weiche um.', 4000); if (zug === n + 1) toast('Tippe auf das Sammelglas.', 4000); if (zug === n + 2) toast('Tippe auf das Abstellgleis.', 4000); if (zug === n + 3) toast(g.arm ? 'Schalte den Magneten erst wieder aus.' : 'Tippe auf den Magneten und hol dir dann den nächsten Tipp.', 5000);
+  ziel = zug; snd.tick(); const n = g.tr.n; board.add(zeiger); if (zug === n) toast('Stell zuerst die Weiche um.', 4000); if (zug === n + 1) toast('Tippe auf das Sammelglas.', 4000); if (zug === n + 2) toast('Tippe auf das Abstellgleis.', 4000); if (zug > n + 3) toast('Dreh den Teller. Danach zeigt dir der nächste Tipp, wie es weitergeht.', 4500); if (zug === n + 3) toast(g.arm ? 'Schalte den Magneten erst wieder aus.' : 'Tippe auf den Magneten und hol dir dann den nächsten Tipp.', 5000);
 }
 function zeigen() { // grüner Ring um die vorderste Murmel oder das Bedienteil, bei Röhren leuchtet auch der Boden
-  const n = g.tr.n, m = ziel > n ? g.tr.jar : ziel === n ? { x: 0, z: 0 } : g.tr.tubes[ziel], d = ziel < n ? slot(Math.max(0, g.tubes[ziel].length - 1), g.cap[ziel]) : 0, h = calm ? 0 : Math.sin(time * 6); zeiger.position.set(m.x + (m.dx || 0) * d, kit.MY + .25, m.z + (m.dz || 0) * d); zeiger.scale.setScalar((ziel < n ? 1 : ziel === n ? 3.2 : 2) * (1 + .07 * h));
+  const n = g.tr.n, ts = ziel > n + 3 && board.userData.teller.find(q => q.t === ziel - n - 4), m = ts ? ts.schild.position : ziel > n ? g.tr.jar : ziel === n ? { x: 0, z: 0 } : g.tr.tubes[ziel], d = ziel < n ? slot(Math.max(0, g.tubes[ziel].length - 1), g.cap[ziel]) : 0, h = calm ? 0 : Math.sin(time * 6); zeiger.position.set(m.x + (m.dx || 0) * d, kit.MY + .25, m.z + (m.dz || 0) * d); zeiger.scale.setScalar((ziel < n || ts ? 1 : ziel === n ? 3.2 : 2) * (1 + .07 * h));
   if (ziel < n) { const w = board.userData.tubes[ziel].userData.glow; w.material.color.set('#2be071'); w.material.opacity = calm ? .7 : .6 + .25 * Math.sin(time * 6); }
 }
 
@@ -307,8 +323,12 @@ function pressMag() {
 function push() { ratlos(); if (hinten) hinten.neu = false; const c = copy(g); c.arm = 0; c.pend.fill(0); c.abs.fill(0); c.jout = c.pout = 0; hist.push(c); if (hist.length > 200) hist.shift(); }
 function press(t) {
   if (dreh || wendet(g)) return; if (t === -2) return turn(); if (t === -3) return g.load.length ? pressMag() : g.rail ? pressRail() : pressJar();
-  if (over || t < 0) return; snd.wake();
+  if (over || t < 0) return; snd.wake(); if (t > g.tr.n + 3) t = g.disc[t - g.tr.n - 4] - 1;
   if (g.pend[t] || g.lock[t] || g.up[t] > 0) return;
+  if (g.disc[t] < 0) { // hintere Röhre auf dem Drehteller: Tippen dreht ihn
+    if (g.disc[t] === WEG) return; const d = -g.disc[t] - 1; if (!canDisc(g, d)) { if (g.up[d] > 0) return; snd.nope(); flash(t, '#ff3b2f'); return toast(g.arm ? 'Der Magnet holt nur Farben, die vorn liegen. Schalte ihn aus, um den Teller zu drehen.' : 'Warte kurz, bis alle Murmeln liegen. Dann lässt sich der Teller drehen.', 2600); }
+    push(); toast(''); tap(g, g.tr.n + 4 + d, event); hud(); return;
+  }
   if (g.veil[t]) { snd.nope(); toast(g.veil[t] === BEREICH ? 'Dieser Bereich ist abgeschlossen. Lege die Murmel mit dem goldenen Schlüssel frei.' : `Diese Klappe öffnet sich, wenn ${NAMES[g.veil[t]]} fertig ist.`, 2500); return; }
   if (g.arm) { if (!canTap(g, t)) { snd.nope(); flash(t, '#ff3b2f'); return toast(g.tubes[t].length ? 'Warte kurz, bis alle Murmeln liegen.' : 'Diese Röhre ist leer. Wähle eine mit Murmeln.', 2200); } push(); toast(''); tap(g, t, event); flash(t, '#39e0ff'); hud(); return; } 
   const why = g.wippe[t] && g.tubes[t].length && !full(g) && !g.lock[t] ? !ruht(g) ? 'Warte kurz, bis alle Murmeln liegen. Dann stellt sich die Wippe ein.' : gesperrt(g, t) ? 'Diese Seite der Wippe ist zu leicht. Sie kippt nur, wenn ihre vorderste Murmel direkt zu einer gleichen rollen kann.' : '' : waits(g, t) ? `Diese Farbe wartet. Zuerst muss ${NAMES[g.order[g.done]]} fertig werden.` : g.flap[t] === 2 ? 'Die Klappe ist zu. Nach dem nächsten Zug ist sie offen.' : g.due[t] ? 'Warte kurz, die Röhre dreht sich gleich um.' : '';
@@ -430,4 +450,4 @@ $('bSet').onclick = () => { if (!over) settings(); };
 
 app.offline(() => { $('upd').hidden = false; }); $('upd').onclick = () => location.reload();
 start(save.lvl); $('load').classList.add('off'); requestAnimationFrame(frame);
-if (manual) window.spiel = { atlas, ort, finish, save, get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n + 2 ? pressMag() : t > g.tr.n + 1 ? pressRail() : t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, fragen, extraplatz, get ziel() { return ziel; }, get weg() { return weg; }, get rat() { return !!rat; }, card: () => !$('veil').hidden && $('card').textContent, settled: () => !dreh && settled(g), get dreh() { return dreh; }, draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };
+if (manual) window.spiel = { atlas, ort, finish, save, get g() { return g; }, get over() { return over; }, press: t => t > g.tr.n + 3 ? press(t) : t > g.tr.n + 2 ? pressMag() : t > g.tr.n + 1 ? pressRail() : t > g.tr.n ? pressJar() : t === g.tr.n ? turn() : press(t), start, advance, undo, fragen, extraplatz, get ziel() { return ziel; }, get weg() { return weg; }, get rat() { return !!rat; }, card: () => !$('veil').hidden && $('card').textContent, settled: () => !dreh && settled(g), get dreh() { return dreh; }, draw: () => gl.render(scene, cam), xy: t => { const m = t > g.tr.n ? { x: g.tr.jar.x, z: g.tr.jar.z, dx: 0, dz: 0 } : g.tr.tubes[t], d = t > g.tr.n ? 0 : slot(1, g.cap[t]), v = new T.Vector3(m.x + m.dx * d, .8, m.z + m.dz * d); board.localToWorld(v).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, balls: () => [...balls.values()], LEVELS: ALL };

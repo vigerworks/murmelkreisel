@@ -1,5 +1,5 @@
 // Tipps: sucht von einer Stellung aus einen Weg zum Ziel. Arbeitet in kleinen Schritten (yield), damit das Spiel dabei flüssig bleibt
-import { DS, make, copy, tap, canTap, step, settled, won, lost, bild, atHome } from './core.js';
+import { lohnt, DS, make, copy, tap, canTap, step, settled, won, lost, bild, atHome } from './core.js';
 
 const wert = g => g.done * 5 + (g.hinten ? -40 : 0) - (g.key ? 4 : 0) - g.chains.length * 1.5 - g.jar.length * .8 - g.park.length * .6 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
 function* ruhen(g) { for (let k = 0; !settled(g) && k < 6000; k++) { step(g, DS); if (k % 40 === 39) yield; } return g; }
@@ -7,6 +7,7 @@ function* ruhen(g) { for (let k = 0; !settled(g) && k < 6000; k++) { step(g, DS)
 function zuege(g) {
   const n = g.tr.n, o = [], da = new Set(); for (let t = 0; t < n; t++) if (canTap(g, t)) o.push([t]); if (canTap(g, n + 1)) o.push([n + 1]);
   if (g.tr.rings > 1) for (let t = 0; t < n; t++) o.push([n, t]);
+  for (let d = 0; d < n; d++) if (g.disc[d] > 0 && canTap(g, n + 4 + d)) { o.push([n + 4 + d]); for (let t = 0; t < n; t++) if (g.disc[t] >= 0 && lohnt(g, d, t)) o.push([n + 4 + d, t]); }
   if (g.rail && canTap(g, n + 2)) { if (g.park.length) o.push([n + 2]); else if (!g.sig) for (let t = 0; t < n; t++) if (canTap(g, t)) o.push([n + 2, t]); }
   if (g.mag) for (let t = 0; t < n; t++) { const c = g.tubes[t].at(-1) & 15; if (g.tubes[t].length && !g.veil[t] && !da.has(c)) { da.add(c); o.push([n + 3, t]); } }
   return o;

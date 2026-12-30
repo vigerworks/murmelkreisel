@@ -1,6 +1,6 @@
 // 3D-Bausteine: Holz, Glas, Murmeln (aus Marble Attaq), Bahn und Röhren.
 import * as T from './three.module.min.js';
-import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR, BEREICH, QUAD, id, muldenmass } from './core.js';
+import { at, EDGE, slot, tubeLen, HID, ICE, STONE, barred, JAR, BEREICH, QUAD, id, muldenmass, WEG } from './core.js';
 export { T };
 
 export const BALL = .44;
@@ -89,7 +89,12 @@ export const WORLDS = [
   { name: 'Irland', bg: '#3c9a5c', plate: 'ash', groove: 'moss', rim: 'walnut', env: .84, sun: '#fbffe8', power: 2.5, sky: '#e2ffea', bits: ['#d8ffb0', .32, -.4] },
   { name: 'Südafrika', bg: '#d98a34', plate: 'oak', groove: 'coral', rim: 'ebony', env: .82, sun: '#fff0cc', power: 2.7, sky: '#ffeed0', bits: ['#ffe2a0', .3, .25] },
   { name: 'Mongolei', bg: '#6fa3a8', plate: 'cherry', groove: 'citrus', rim: 'slate', env: .85, sun: '#fff8e6', power: 2.6, sky: '#e8fbff', bits: ['#ffffff', .3, -.6] },
-  { name: 'Kuba', bg: '#d9577f', plate: 'stone', groove: 'teal', rim: 'plum', env: .84, sun: '#fff0d8', power: 2.7, sky: '#ffe4ee', bits: ['#ffe08a', .32, .35] }
+  { name: 'Kuba', bg: '#d9577f', plate: 'stone', groove: 'teal', rim: 'plum', env: .84, sun: '#fff0d8', power: 2.7, sky: '#ffe4ee', bits: ['#ffe08a', .32, .35] },
+  { name: 'Vietnam', bg: '#4f9f6a', plate: 'oak', groove: 'citrus', rim: 'terra', env: .83, sun: '#fff8d8', power: 2.6, sky: '#e6ffe4', bits: ['#ffd98a', .32, .3] },
+  { name: 'Schweiz', bg: '#c8424a', plate: 'birch', groove: 'coral', rim: 'walnut', env: .85, sun: '#fffaf0', power: 2.5, sky: '#ffeef0', bits: ['#ffffff', .32, -.5] },
+  { name: 'Jordanien', bg: '#c9785a', plate: 'stone', groove: 'terra', rim: 'plum', env: .82, sun: '#ffeccc', power: 2.7, sky: '#ffe8d8', bits: ['#ffe2b8', .3, .25] },
+  { name: 'Chile', bg: '#4a74b8', plate: 'cherry', groove: 'amber', rim: 'slate', env: .84, sun: '#f8f6ff', power: 2.5, sky: '#e0e8ff', bits: ['#ffffff', .28, -.35] },
+  { name: 'Antarktis', bg: '#8fc9e0', plate: 'ash', groove: 'teal', rim: 'blue', env: .87, sun: '#f2f9ff', power: 2.4, sky: '#f0faff', bits: ['#ffffff', .36, -.7] }
 ];
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -233,9 +238,10 @@ export function makeKit(renderer) {
   const slab = (shape, h, m, ox, scale = 6) => { const g = new T.ExtrudeGeometry(shape, { depth: h, bevelSize: .07, bevelThickness: .07, bevelSegments: 3, curveSegments: 20 }); g.rotateX(-Math.PI / 2); const q = new T.Mesh(flat(g, scale, ox), m); q.castShadow = q.receiveShadow = true; return q; };
 
   // Rinne: Querschnitt entlang der Bahn gezogen; vor den Röhren ist der Außenrand offen
+  const TELLER = 1.95; // Halbmesser des Drehtellers
   const KLEIN = .8, MINI = 3.6; // Glastunnel: Maßstab und Länge je wartender Röhre
-  const both = {}; function groove(tr, wood, ring = 0, jar = false) {
-    const gaps = tr.tubes.filter(t => tr.rings < 2 || !t.ring === !ring); if (tr.rings > 1) gaps.push({ s: 0, off: 0, wide: .5, side: 1 }); // an der Weiche ist der Rand offen
+  const both = {}; function groove(tr, wood, ring = 0, jar = false, disc = []) {
+    const gaps = tr.tubes.filter((t, i) => !(disc[i] < 0) && (tr.rings < 2 || !t.ring === !ring)); if (tr.rings > 1) gaps.push({ s: 0, off: 0, wide: .5, side: 1 }); // an der Weiche ist der Rand offen
     if (jar) gaps.push({ s: tr.jar.s, off: 0, wide: .42, side: tr.jar.side }); // zum Sammelglas
     const P = [[-.6, -H - .02], [-.58, .36], [-.52, .41], [-.45, .38], [-.36, .2], [-.2, .08], [0, .04], [.2, .08], [.36, .2], [.45, .38], [.52, .41], [.58, .36], [.6, -H - .02]];
     const N = Math.round(tr.len / .07), base = -H - .02, pos = [], uv = [], ix = [];
@@ -253,13 +259,13 @@ export function makeKit(renderer) {
   function table(st, W, symbols) {
     const tr = st.tr, g = new T.Group(); let hu = 0, hv = 0; const grow = (x, z, r) => { hu = Math.max(hu, Math.abs(x) + r); hv = Math.max(hv, Math.abs(z) + r); };
     for (let i = 0; i < 80; i++) { const [x, z] = at(tr, i / 80 * tr.len); grow(x, z, .75); if (tr.rings > 1) grow(-x, z, .75); }
-    tr.tubes.forEach((m, t) => { const l = tubeLen(st.cap[t]) + .25; grow(m.x + m.dx * l, m.z + m.dz * l, .45); }); if (st.glass || st.rail || st.load.length) grow(tr.jar.x, tr.jar.z, JAR + .12);
+    tr.tubes.forEach((m, t) => { const l = tubeLen(st.cap[t]) + .25; grow(m.x + m.dx * l, m.z + m.dz * l, .45); }); st.disc.forEach((d, t) => { if (d > 0) { const m = tr.tubes[d - 1], l = tubeLen(4) + .72; grow(m.x + m.dx * l, m.z + m.dz * l, .5); } }); if (st.glass || st.rail || st.load.length) grow(tr.jar.x, tr.jar.z, JAR + .12);
     // Glastunnel: Das Brett wächst am oberen Rand um einen Streifen; mitte verschiebt es so, dass es im Bild zentriert bleibt
     const TW = st.platz ? 2.15 : 0, LT = st.platz * MINI + .5; if (TW) hv = Math.max(hv, LT / 2 + .15);
     const q = tr.shape === 'kreis' ? 1.3 : .9;
     const plate = slab(rr(hu * 2 + TW, hv * 2, q), .5, mat[W.plate], .3); plate.position.set(-TW / 2, -.57, 0); g.add(plate);
     const rim = slab(rr(hu * 2 + TW + .24, hv * 2 + .24, q + .12), .3, mat[W.rim], .6); rim.position.set(-TW / 2, -.72, 0); g.add(rim);
-    const rings2 = tr.rings > 1 ? [0, 1] : [0]; for (const k of rings2) g.add(groove(tr, W.groove, k, !!(st.glass || st.rail)));
+    const rings2 = tr.rings > 1 ? [0, 1] : [0]; for (const k of rings2) g.add(groove(tr, W.groove, k, !!(st.glass || st.rail), st.disc));
     // Mittelinsel mit einer Mulde je Farbe
     if (tr.shape === 'acht') for (const s of [-1, 1]) { const o = slab(rr(3.25, 1.0, .49), .16 + H, mat[W.rim], .1); o.position.x = s * 3.92; g.add(o); }
     else if (tr.shape === 'quadrat' || tr.shape === 'rechteck') { const all = st.farben, h = all > 8 ? 1.4 : .8; const o = slab(rr(h, tr.shape === 'quadrat' ? 5.2 : 6.9, .38), .16 + H, mat[W.rim], .1); o.position.x = QUAD - .68 - .02 - h / 2; g.add(o); }
@@ -268,7 +274,16 @@ export function makeKit(renderer) {
     // Röhre: dreht sich um ihre Mündung. Gruppe p steht, Gruppe q kippt; in q zählt z von der Mündung nach außen
     const chev = new T.Shape(); [[-.16, .2], [.02, .2], [.2, 0], [.02, -.2], [-.16, -.2], [.02, 0]].forEach(([x, y], i) => i ? chev.lineTo(x, y) : chev.moveTo(x, y));
     const cg = new T.ShapeGeometry(chev), cm = new T.MeshBasicMaterial({ color: '#ffe2b0', transparent: true, opacity: .8 });
-    const tubes = tr.tubes.map((mo, i) => {
+    // Drehteller: Die hintere Röhre liegt um den Mittelpunkt des Paares gedreht daneben, ihre Öffnung zeigt nach außen
+    const teller = st.disc.flatMap((d, t) => { if (d <= 0) return []; const u = d - 1, a = tr.tubes[t], b = tr.tubes[u], l = tubeLen(4) / 2; return [{ t, u, k: 0, x: (a.x + b.x) / 2 + a.dx * l, z: (a.z + b.z) / 2 + a.dz * l }]; });
+    const ort = tr.tubes.map((m, i) => { const q = teller.find(q => q.u === i); if (!q) return m; const a = tr.tubes[q.t]; return { x: 2 * q.x - a.x, z: 2 * q.z - a.z, dx: -a.dx, dz: -a.dz }; });
+    for (const q of teller) {
+      const o = q.o = new T.Group(), put = (geo, m, x, y, z, to = o) => { const k = new T.Mesh(geo, m); k.position.set(x, y, z); k.castShadow = k.receiveShadow = true; to.add(k); return k; }; g.add(o);
+      put(new T.CylinderGeometry(TELLER, TELLER + .05, .08, 72), mat[W.groove], q.x, .04, q.z); put(new T.TorusGeometry(TELLER - .04, .05, 8, 72), mat.gold, q.x, .08, q.z).rotation.x = Math.PI / 2; put(new T.CylinderGeometry(.13, .16, .3, 20), mat.gold, q.x, .2, q.z);
+      const m = ort[q.u], s = q.schild = new T.Group(); s.position.set(m.x - m.dx * .46, .72, m.z - m.dz * .46); o.add(s); put(new T.CylinderGeometry(.07, .09, .7, 12), mat.gold, 0, -.36, 0, s); put(new T.CylinderGeometry(.42, .46, .16, 32), mat.gold, 0, 0, 0, s); // Zeichen: zwei Pfeile im Kreis
+      for (const a0 of [0, Math.PI]) { const r = new T.Mesh(new T.RingGeometry(.2, .29, 20, 1, a0 + .35, 2.2), mat.dark), h = new T.Mesh(new T.CircleGeometry(.15, 3), mat.dark), a = a0 + 2.7; r.rotation.x = h.rotation.x = -Math.PI / 2; r.position.y = h.position.y = .1; h.position.x = Math.cos(a) * .245; h.position.z = -Math.sin(a) * .245; h.rotation.z = a + Math.PI / 2; s.add(r, h); }
+    }
+    const tubes = ort.map((mo, i) => {
       const p = new T.Group(), q = new T.Group(), cap = st.cap[i], len = tubeLen(cap), mid = len / 2, own = st.only[i], one = st.oneway[i], veil = st.veil[i]; p.position.set(mo.x, 0, mo.z); p.rotation.y = Math.atan2(mo.dx, mo.dz); q.position.y = MY; p.add(q);
       // Drehröhre: Der ganze Röhrenkörper hängt in seiner Mitte und kann sich überschlagen
       const swing = st.spin[i], hub = swing ? new T.Group() : null, body = swing ? new T.Group() : q; if (swing) { hub.position.z = mid; body.position.z = -mid; hub.add(body); q.add(hub); }
@@ -328,7 +343,7 @@ export function makeKit(renderer) {
         const b = new T.Group(); b.position.set(0, .62, len + .5); deckG.add(b); const d = new T.Mesh(new T.CylinderGeometry(.44, .48, .16, 32), mat.gold); d.castShadow = true; b.add(d);
         for (const [z, w] of [[-.13, .5], [.13, .5]]) { const s = new T.Mesh(new T.BoxGeometry(w, .04, .15), mat.dark); s.position.set(0, .09, z); b.add(s); }
       }
-      p.userData = { q, punkte, deckG, hub, mid, flow: !!st.flow[i], spin: 0, ck, gate, glow, bars, hatch, slats, bulb, door: st.flap[i] === 2 ? 0 : 1, rise: veil ? 0 : 1, len, idle, ang: idle, seal: 0 }; return p;
+      p.userData = { q, punkte, deckG, hub, mid, weg: st.disc[i] === WEG, flow: !!st.flow[i], spin: 0, ck, gate, glow, bars, hatch, slats, bulb, door: st.flap[i] === 2 ? 0 : 1, rise: veil ? 0 : 1, len, idle, ang: idle, seal: 0 }; return p;
     });
     let tunnel = null; if (TW) {
       const X = -hu - TW / 2 + .22, put = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
@@ -402,7 +417,7 @@ export function makeKit(renderer) {
       if (c && symbols) { const p = new T.Group(), s = new T.Sprite(sym[c]); s.scale.setScalar(.5 * mass); p.position.copy(d.position); p.add(s); g.add(p); } };
     // Leuchtender Ring zeigt die Farbe, die als nächste fertig werden muss
     const next = new T.Mesh(new T.TorusGeometry(.4, .07, 10, 32), new T.MeshBasicMaterial({ color: '#fff3a0' })); next.rotation.x = Math.PI / 2; next.position.y = .27 + H; next.visible = false; g.add(next);
-    Object.assign(g.userData, { tr, tunnel, mitte: TW / 2, hu: hu + TW / 2 + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, gewichte, next, sw, jar, rail, magnet }); return g;
+    Object.assign(g.userData, { tr, tunnel, mitte: TW / 2, hu: hu + TW / 2 + .12, hv: hv + .12, tubes, rings, dim, chevs, rods, stones, lids, gewichte, next, sw, jar, rail, magnet, teller, ort }); return g;
   }
   return { KLEIN, env, mat, marble, panzer, wende, reifen, chain, strecke, key, look, table, CY, MY };
 }

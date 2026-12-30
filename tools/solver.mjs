@@ -1,9 +1,9 @@
-import { alle, kette, schwer, track, tubeLen, atHome, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
+import { lohnt, alle, kette, schwer, track, tubeLen, atHome, make, copy, tap, canTap, rest, won, lost, step, DS, HID, ICE } from '../core.js';
 // Bewertung einer Stellung: fertige Farben, Murmeln auf der Bahn, Farbwechsel in den Röhren, Murmeln fern der Heimat
 // Rückseite des Wendebretts: So viele Farbwechsel liegen dort noch. Ohne sie sähe das Umdrehen wie ein Rückschritt aus und der Testspieler würde es meiden
 const wechsel = new WeakMap(), rest2 = l => { if (!wechsel.has(l)) wechsel.set(l, l.t.reduce((s, a) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length, 0) + (l.n || []).length * 1.5 + (l.b || 0) + (l.x ? 4 : 0)); return wechsel.get(l); };
 const wert = g => g.done * 5 - (g.hinten ? 6 + rest2(g.hinten) : 0) - (g.key ? 4 : 0) - g.chains.length * 1.5 - g.jar.length * .8 - g.park.length * .6 - g.cups.filter(Boolean).length - g.tubes.reduce((s, a, t) => s + a.filter((m, i) => i && (m & 15) !== (a[i - 1] & 15)).length + (g.home.length ? .5 * a.filter(m => !atHome(g, t, m & 15)).length : 0), 0);
-const key = g => (g.hinten ? 'v' : '') + g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0) + 128 * kette(g, m)).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => (m & 15) + (schwer(g, m) ? 64 : 0)).sort().join() + '/' + g.veil.join() + g.flap.join('') + (g.rail ? '/' + g.sig + g.park.map(m => m & 15).join() : '') + (g.load.length ? '/' + g.mag + g.arm : '') + (g.nach.length ? '/n' + g.nach.length : '') + (g.deck.some(Boolean) ? '/' + g.deck.map(a => a ? a.length : 0).join('') : '') + (g.glass ? '/' + g.jar.map(m => m & 15).sort().join() : '');
+const key = g => (g.hinten ? 'v' : '') + g.dir + (g.tr.rings > 1 ? +g.cross + ':' + g.cups.slice(0, g.cups.length / 2).filter(Boolean).map(m => m & 15).sort().join() : '') + '|' + g.tubes.map((a, i) => g.lock[i] ? 'x' : a.map(m => (m & 63) + (schwer(g, m) ? 64 : 0) + 128 * kette(g, m)).join()).join('|') + '/' + g.cups.filter(Boolean).map(m => (m & 15) + (schwer(g, m) ? 64 : 0)).sort().join() + '/' + g.veil.join() + g.flap.join('') + (g.disc.some(Boolean) ? 'd' + g.disc.join() : '') + (g.rail ? '/' + g.sig + g.park.map(m => m & 15).join() : '') + (g.load.length ? '/' + g.mag + g.arm : '') + (g.nach.length ? '/n' + g.nach.length : '') + (g.deck.some(Boolean) ? '/' + g.deck.map(a => a ? a.length : 0).join('') : '') + (g.glass ? '/' + g.jar.map(m => m & 15).sort().join() : '');
 // Gibt die Zugfolge zurück, null ohne Lösung; solve.all = true, wenn wirklich alles durchsucht wurde
 // noise > 0 mischt die Reihenfolge der Versuche und führt so zu anderen Lösungen
 // sicher = true lässt nur Züge zu, die zu jedem Zeitpunkt des Tippens dasselbe ergeben
@@ -23,6 +23,9 @@ export function solve(lv, max = 6000, noise = 0, from = null, sicher = false) {
       const h = copy(b); tap(h, t); rest(h);
       next.push([flip ? [g.tr.n, t] : [t], h, wert(h) - flip * .4 + Math.random() * noise]);
     } }
+    // Drehteller: drehen und gleich kippen; drehen allein nur, wenn dann etwas hineinrollt
+    for (let d = 0; d < g.tr.n; d++) if (g.disc[d] > 0) { const D = g.tr.n + 4 + d; if (!canTap(g, D)) continue; const b = copy(g), voll = b.cups.filter(Boolean).length; tap(b, D); rest(b); next.push([[D], b, wert(b) - (b.cups.filter(Boolean).length < voll ? .2 : 6) + Math.random() * noise]);
+      for (let t = 0; t < g.tr.n; t++) if (canTap(b, t) && lohnt(g, d, t)) { const h = copy(b); tap(h, t); rest(h); next.push([[D, t], h, wert(h) - .5 + Math.random() * noise]); } }
     if (g.rail) { // Abstellgleis: zurückholen, oder Signal und nächster Kippzug als Doppelzug
       const G = g.tr.n + 2; if (g.park.length) { if (canTap(g, G)) { const h = copy(g); tap(h, G); rest(h); next.push([[G], h, wert(h) + Math.random() * noise]); } }
       else for (let t = 0; t < g.tr.n; t++) if (canTap(g, t)) { const h = copy(g); if (!h.sig) tap(h, G); tap(h, t); rest(h); next.push([g.sig ? [t] : [G, t], h, wert(h) - .2 + Math.random() * noise]); }
@@ -73,6 +76,7 @@ const R = n => Math.random() * n | 0, mix = a => { for (let i = a.length - 1; i 
 // vf/ve gefüllte und leere verborgene Röhren (ve zählt zu e), one Einbahnröhren, twin Zwillingspaare, b Steine,
 // chain Länge einer Kette verborgener Röhren (in vf enthalten), flap Klappenröhren, order feste Reihenfolge, spin Drehröhren, grow gesperrte Schalen, flow Durchlaufröhren, jar Plätze im Sammelglas, rail Plätze auf dem Abstellgleis, muster Paare aus einfarbiger und gestreifter Sorte,
 // key Röhren im abgeschlossenen Bereich (öffnet die Schlüsselmurmel), deck Doppeldecker (je vier Murmeln in der unteren Röhre), steel Stahlkugeln, kette Paare aus Kettenmurmeln, tunnel wartende Röhren im Glastunnel, magnet Zahl der Magnetladungen (voll: die erste von Anfang an)
+export const tellerpaare = (s, n) => { const T = track(s, n).tubes, o = []; for (let a = 0; a < n - 1; a++) { const p = T[a], q = T[a + 1], x = q.x - p.x, z = q.z - p.z, l = x * p.dx + z * p.dz; if (p.dx * q.dx + p.dz * q.dz > .999 && Math.abs(l) < .9 && Math.hypot(x, z) < 2.3 && [p, q].every(m => Math.hypot(m.x + m.dx * 4, m.z + m.dz * 4) > Math.hypot(m.x, m.z) + 1)) o.push([a, a + 1]); } return o; };
 export function random(p) {
   let tight = 0;
   for (;;) {
@@ -106,6 +110,10 @@ export function random(p) {
       const T = track(p.s, p.n).tubes, end = i => [T[i].x + T[i].dx * tubeLen(k[i]), T[i].z + T[i].dz * tubeLen(k[i])], cand = []; for (const a of full4) for (const b of full4) if (a + 1 === b && a !== halter && b !== halter && !z[a] && !z[b] && Math.hypot(end(a)[0] - end(b)[0], end(a)[1] - end(b)[1]) < (p.s === 'klee' ? 4.2 : 3.4)) cand.push([a, b]);
       let made = 0; for (const [a, b] of mix(cand)) if (made < p.wippe && !wi[a] && !wi[b]) { wi[a] = b + 1; wi[b] = a + 1; full4.splice(full4.indexOf(a), 1); full4.splice(full4.indexOf(b), 1); made++; } if (made < p.wippe) { if (++tight > 500) throw Error('keine Wippe möglich'); continue; }
     }
+    const dt = k.map(() => 0); if (p.teller) { // Drehteller: zwei gefüllte, gleich gerichtete Nachbarn an der Außenseite der Bahn
+      const cand = tellerpaare(p.s, p.n).filter(([a, b]) => [a, b].every(i => full4.includes(i) && k[i] === 4 && !z[i] && !wi[i])); let made = 0;
+      for (const q of mix(cand)) { const [a, b] = mix(q); if (made < p.teller && !dt[a] && !dt[b]) { dt[a] = b + 1; dt[b] = -a - 1; full4.splice(full4.indexOf(a), 1); full4.splice(full4.indexOf(b), 1); made++; } } if (made < p.teller) { if (++tight > 500) throw Error('kein Drehteller möglich'); continue; }
+    }
     const zf = k.map(() => 0); if (p.zwei) { // Zweifarbenröhren: gefüllt, eine ihrer Farben ist meist die unterste Murmel, damit sie dort auch fertig werden kann
       const w = full4.splice(0, p.zwei); if (w.length < p.zwei) { if (++tight > 500) throw Error('kein Platz für Zweifarbenröhren'); continue; } const frei = mix([...col]), nimm = f => frei.splice(Math.max(0, frei.findIndex(f)), 1)[0];
       if (frei.length < 2 * p.zwei) throw Error('zu wenige Farben'); for (const i of w) zf[i] = [nimm(c => Math.random() < .7 && c === t[i][0]), nimm(c => Math.random() < .5 || !t[i].includes(c))];
@@ -121,12 +129,12 @@ export function random(p) {
     const stahl = []; if (p.steel) { for (const [i, j] of pos(j => j > 0)) if (stahl.length < p.steel && !(t[i][j] & (HID | ICE)) && t[i][j] !== p.teil?.[0] && !stahl.some(([a, b]) => a === i || (t[a][b] & 15) === t[i][j])) stahl.push([i, j]); if (stahl.length < p.steel) continue; }
     // Kettenmurmeln: offen sichtbar, je Röhre höchstens eine; die erste sperrt meist gleich ihre Röhre, die zweite liegt unter fremden Farben
     const glied = []; if (p.kette) {
-      const belegt = new Set(stahl.map(a => a[0])), vorne = (i, j) => j === t[i].length - 1, da = pos(() => true).filter(([i, j]) => !v[i] && !(t[i][j] & (HID | ICE)) && !belegt.has(i));
+      const belegt = new Set(stahl.map(a => a[0])), vorne = (i, j) => j === t[i].length - 1, da = pos(() => true).filter(([i, j]) => !v[i] && !dt[i] && !(t[i][j] & (HID | ICE)) && !belegt.has(i));
       for (let q = 0; q < p.kette; q++) { const nah = Math.random() < .7, a = da.find(([i, j]) => !belegt.has(i) && (!nah || vorne(i, j))); if (!a) break; belegt.add(a[0]); const b = da.find(([i, j]) => !belegt.has(i) && !vorne(i, j)); if (!b) break; belegt.add(b[0]); glied.push([...a, ...b]); }
       if (glied.length < p.kette) continue;
     }
     if (p.magnet && keys.length < p.magnet) continue;
-    const lv = { s: p.s, t, c: p.c }; if (p.deck) lv.e = unten; if (p.tunnel) lv.nach = folge; if (p.key) lv.x = [halter, stelle]; if (p.steel) lv.i = stahl; if (p.kette) lv.n = glied; if (p.magnet) lv.m = p.voll ? [0] : keys.splice(0, p.magnet); if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.wippe) lv.wi = wi; if (p.zwei) lv.zf = zf; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.rail) lv.p = p.rail; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
+    const lv = { s: p.s, t, c: p.c }; if (p.deck) lv.e = unten; if (p.tunnel) lv.nach = folge; if (p.key) lv.x = [halter, stelle]; if (p.steel) lv.i = stahl; if (p.kette) lv.n = glied; if (p.magnet) lv.m = p.voll ? [0] : keys.splice(0, p.magnet); if (p.k3 || p.k5) lv.k = k; if (p.lock) lv.o = o; if (p.d) lv.d = 1; if (v.some(Boolean)) lv.v = v; if (p.one) lv.r = r; if (p.twin) lv.z = z; if (p.wippe) lv.wi = wi; if (p.zwei) lv.zf = zf; if (p.teller) lv.dt = dt; if (p.b) lv.b = p.b; if (p.flap) lv.f = fl; if (p.spin) lv.u = sp; if (p.flow) lv.l = du; if (p.jar) lv.j = p.jar; if (p.rail) lv.p = p.rail; if (p.grow) lv.g = keys.splice(0, p.grow); if (p.heim) lv.y = heim; if (p.order) lv.a = mix([...col]); return lv;
   }
 }
 
@@ -156,6 +164,7 @@ export function mensch(lv, n = 40, ladungen = 9) {
       let b = null, bw = -1e9; const nimm = (h, m) => { const v = w(h) + m - (lost(h) ? 50 : 0) + Math.random() * 2.5; if (v > bw) { bw = v; b = h; } };
       for (let t = 0; t <= g.tr.n + 1; t++) if (t !== g.tr.n && canTap(g, t)) { const h = copy(g); tap(h, t); rest(h); nimm(h, 0); }
       if (g.tr.rings > 1) for (let t = 0; t < g.tr.n; t++) { const h = copy(g); tap(h, g.tr.n); rest(h); if (canTap(h, t)) { tap(h, t); rest(h); nimm(h, -.3); } }
+      for (let d = 0; d < g.tr.n; d++) if (g.disc[d] > 0 && canTap(g, g.tr.n + 4 + d)) { const b = copy(g), voll = b.cups.filter(Boolean).length; tap(b, g.tr.n + 4 + d); rest(b); if (b.cups.filter(Boolean).length < voll) nimm(b, 0); for (let t = 0; t < g.tr.n; t++) if (canTap(b, t) && lohnt(g, d, t)) { const h = copy(b); tap(h, t); rest(h); nimm(h, -.4); } }
       if (g.mag && mag < ladungen) { const da = new Set(); for (let t = 0; t < g.tr.n; t++) { const c = g.tubes[t].at(-1) & 15; if (!g.tubes[t].length || da.has(c)) continue; const h = copy(g); tap(h, g.tr.n + 3); if (!tap(h, t)) continue; da.add(c); rest(h); nimm(h, -4); } }
       if (!b) break; if (b.mag < g.mag) mag++; Object.assign(g, b);
     } d += g.done / f;

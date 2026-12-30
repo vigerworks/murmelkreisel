@@ -1,6 +1,6 @@
 // Regeltests an kleinen, von Hand gebauten Brettern
 import assert from 'node:assert/strict';
-import { alle, umfaerben, neigung, copy, frei, make, tap, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
+import { alle, umfaerben, neigung, copy, frei, make, tap, lost, canTap, rest, settled, won, sackgasse, step, col, STONE, ICE, HID, DS, barred } from '../core.js';
 const go = (lv, taps, ph = 0) => { const g = make({ s: 'oval', c: 5, ...lv }, ph); for (const t of taps) { assert.ok(tap(g, t), 'Zug ' + t); rest(g); } return g; }, colors = a => a.map(col).join('');
 for (let ph = 0; ph < 20; ph += 1.7) {
   let g = go({ t: [[1, 2], [], [], [3, 2], [], [1]] }, [0], ph); assert.equal(colors(g.tubes[3]), '322', 'passende vor leerer Röhre');
@@ -128,6 +128,18 @@ for (let ph = 0; ph < 12; ph += 1.7) {
   for (const t of [0, 2, 1]) { assert.ok(tap(g, t)); rest(g); } assert.ok(won(g)); assert.equal(g.done, 4);
   // Beide Röhren gleichzeitig getippt: dasselbe Ergebnis
   g = make(lv, ph); tap(g, 2); tap(g, 3); rest(g); assert.equal(g.tr.shape, 'quadrat'); assert.equal(colors(g.tubes[4]), '33');
+}
+// Drehteller: nur die vordere Röhre hat Anschluss; Drehen zählt nicht als Zug und geht nur, wenn alles liegt; ist die vordere fertig, kommt die hintere nach vorn
+for (let ph = 0; ph < 12; ph += 1.7) {
+  const lv = { s: 'quadrat', c: 4, dt: [2, -1, 0, 0, 0, 0, 0, 0], t: [[3, 1, 1, 1], [2, 2, 2], [3, 1], [3, 2], [3], [], [], []] }, D = 12; let g = make(lv, ph);
+  assert.ok(!canTap(g, 1)); assert.ok(tap(g, 3)); assert.ok(!canTap(g, D), 'erst wenn alles liegt'); rest(g); assert.equal(colors(g.tubes[1]), '222', 'hinten rollt nichts hinein'); assert.equal(colors(g.tubes[0]), '3111');
+  g = make(lv, ph); assert.ok(tap(g, D)); assert.equal(g.moves, 0); rest(g); assert.equal(colors(g.tubes[0]), '222'); assert.ok(!canTap(g, 1)); assert.ok(tap(g, 3)); rest(g); assert.equal(g.done, 1);
+  assert.equal(colors(g.tubes[0]), '3111', 'die hintere kommt nach vorn'); assert.equal(g.disc[0], 0); assert.ok(!canTap(g, D) && !canTap(g, 1)); assert.ok(tap(g, 0)); rest(g); assert.equal(g.done, 1); assert.ok(tap(g, 2)); rest(g); assert.equal(g.done, 2);
+  // Eine Farbe auf beiden Seiten: Nach dem Kippen dreht sich der Teller von selbst
+  for (const [a, b] of [[1, 3], [3, 1], [2, 2]]) { g = make({ ...lv, t: [Array(a).fill(1), Array(b).fill(1), [2, 3], [2, 3], [], [], [], []] }, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(g.done, 1); }
+  // Kreist eine passende Murmel, rollt sie nach dem Drehen hinein. Verloren ist erst, wenn auch Drehen nicht hilft
+  g = make({ s: 'quadrat', c: 1, dt: [2, -1, 0, 0, 0, 0, 0, 0], r: [0, 0, 0, 1, 1, 1, 1, 1], t: [[3, 4, 3, 4], [2, 1, 1], [3, 4, 3, 1], [], [], [], [], []] }, ph); assert.ok(tap(g, 2)); rest(g); assert.equal(g.cups[0] & 15, 1); assert.ok(!lost(g)); assert.ok(tap(g, D)); rest(g); assert.equal(colors(g.tubes[0]), '2111');
+  g = make({ s: 'quadrat', c: 1, dt: [2, -1, 0, 0, 0, 0, 0, 0], r: [0, 0, 0, 1, 1, 1, 1, 1], t: [[3, 4, 3, 4], [2, 3, 2, 3], [3, 4, 3, 1], [], [], [], [], []] }, ph); tap(g, 2); rest(g); assert.ok(lost(g));
 }
 // Umfärben: jede Musterlösung löst das Level auch in anderen Farben, Paare und gemeinsame Farbe bleiben erkennbar
 const { LEVELS } = await import('../levels.js');

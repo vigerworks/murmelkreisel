@@ -37,7 +37,8 @@
 - Jedes Level startet in zufälligen Farben, das Rätsel bleibt gleich („Neu“ behält die Farben)
 - Wippe (ab Level 701): Zwei Röhren hängen an einem Balken, nur die schwerere lässt sich kippen (grüne Lampe), bei Gleichstand beide; die leichtere auch dann, wenn ihre vorderste Murmel direkt zu einer gleichfarbigen kann oder sonst nichts mehr geht. Eine Stahlkugel wiegt doppelt
 - Zweifarbenröhre (ab Level 751): nimmt nur Murmeln ihrer zwei Farben auf, andere nur im Notfall, wenn die Bahn voll ist und sie sonst nirgends hinkönnen. Leer zieht sie ihre Farben zuerst an. Fertige Farben fallen weg, danach ist sie frei
-- 800 Level in 80 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine, Schatzinsel, Galaxie, Wolkenkratzer, Regenbogen, Goldener Palast, dann die Weltreise mit Ägypten, Venedig, Kenia, Indien, Island, Griechenland, Schottland, Mexiko, China, Brasilien, Japan, Kanada, Australien, Türkei, Peru, Frankreich, Marokko, Thailand, Neuseeland, Finnland, Spanien, Norwegen, Hawaii, Nepal, Madagaskar, Portugal, Irland, Südafrika, Mongolei, Kuba
+- Drehteller (ab Level 801): Zwei Röhren liegen auf einer Scheibe, nur die vordere hat Anschluss an die Bahn. Antippen der hinteren dreht die Scheibe, beliebig oft und ohne als Zug zu zählen, aber nur, wenn alles liegt. Liegt nach dem Kippen hinten dieselbe Farbe an der Öffnung, dreht sie sich von selbst. Ist die vordere Röhre fertig, kommt die hintere nach vorn und bleibt dort
+- 850 Level in 85 Kapiteln mit eigener Welt: Werkstatt, Garten, Abend, Winter, Nacht, Meer, Wüste, Nebelwald, Gletscher, Vulkan, Kirschblüte, Kristallhöhle, Steinbruch, Herbst, Sternenhimmel, Dschungel, Burg, Zitrushain, Lavendelfeld, Polarlicht, Uhrwerk, Korallenriff, Pilzwald, Eispalast, Mondbasis, Windmühlen, Jahrmarkt, Wolkenreich, Teegarten, Drachenhort, Leuchtturm, Bambuswald, Schokoladenfabrik, Bibliothek, Nordmeer, Zirkus, Bonbonladen, Güterbahnhof, Bergdorf, Feuerwerk, Baumhaus, Leuchtkäfer, Raumstation, Geisterschloss, Goldmine, Schatzinsel, Galaxie, Wolkenkratzer, Regenbogen, Goldener Palast, dann die Weltreise mit Ägypten, Venedig, Kenia, Indien, Island, Griechenland, Schottland, Mexiko, China, Brasilien, Japan, Kanada, Australien, Türkei, Peru, Frankreich, Marokko, Thailand, Neuseeland, Finnland, Spanien, Norwegen, Hawaii, Nepal, Madagaskar, Portugal, Irland, Südafrika, Mongolei, Kuba, Vietnam, Schweiz, Jordanien, Chile, Antarktis
 - Tempo der Bahn einstellbar: Ruhig, Normal, Schnell
 
 ## Bedienung am Laptop
@@ -61,7 +62,7 @@ Nach jeder Änderung vor dem Commit `npm run app` ausführen, sonst bekommen ins
 | Datei | Inhalt |
 | --- | --- |
 | `core.js` | Regeln und Bahnformen, ohne Grafik |
-| `levels.js` | 800 Level mit geprüfter Lösung (erzeugt) |
+| `levels.js` | 850 Level mit geprüfter Lösung (erzeugt) |
 | `probe.js` | Probelevel, erzeugt mit `tools/probe.mjs`, zählen nicht zum Fortschritt |
 | `scene.js` | 3D-Modelle, Farben, Welten |
 | `karte.js` | Weltkarte mit Stationen und Andenken |

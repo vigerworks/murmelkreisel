@@ -12,7 +12,7 @@ LEVELS.forEach((lv, i) => {
   for (let r = 0; r < 100; r++) {
     const g = make(lv, Math.random() * 9), N = alle(lv).length;
     for (let k = 0; k < 3000; k++) {
-      if (Math.random() < .05) tap(g, Math.random() * (g.tr.n + 4) | 0);
+      if (Math.random() < .05) tap(g, Math.random() * (g.disc.some(Boolean) ? 2 * g.tr.n + 4 : g.tr.n + 4) | 0);
       step(g, Math.random() * DS);
       if ((g.hinten ? alle(g.hinten).length : 0) + g.nach.flat().length + g.deck.reduce((s, a) => s + (a?.length || 0), 0) + g.jar.length + g.park.length + g.tubes.flat().length + g.cups.filter(m => m > 0).length + g.done * 4 !== N) { err(`Level ${i + 1}: Murmel verloren`); break; }
     }
@@ -21,7 +21,7 @@ LEVELS.forEach((lv, i) => {
   // Ausgenommen: Die Röhre ist einfarbig, oder darunter liegt dieselbe Farbe fest (Eis, Kette) und zieht sie nach der Regel „passende Röhre zuerst“ wieder an
   if (lv.s !== 'doppel') for (let r = 0; r < 4; r++) {
     const g = make(lv); for (let k = 0; k < 60 && !won(g) && !lost(g); k++) {
-      const o = []; for (let t = 0; t < g.tr.n; t++) if (canTap(g, t)) o.push(t); if (!o.length) break; const t = o[Math.random() * o.length | 0], c = g.tubes[t].at(-1) & 15, vor = bild(g), unter = g.tubes[t].at(-1 - run(g.tubes[t], g)), frei = unter && (unter & 15) !== c && g.tubes.some((a, u) => u !== t && !a.length && !g.lock[u] && !g.veil[u] && g.up[u] <= 0 && g.flap[u] !== 2 && !g.oneway[u] && g.cap[u] >= 4 && (!g.only[u] || g.only[u] === c));
+      const o = []; for (let t = 0; t < g.tr.n; t++) if (canTap(g, t)) o.push(t); if (!o.length) break; const t = o[Math.random() * o.length | 0], c = g.tubes[t].at(-1) & 15, vor = bild(g), unter = g.tubes[t].at(-1 - run(g.tubes[t], g)), frei = unter && (unter & 15) !== c && g.tubes.some((a, u) => u !== t && !a.length && !g.lock[u] && !g.veil[u] && g.disc[u] >= 0 && g.up[u] <= 0 && g.flap[u] !== 2 && !g.oneway[u] && g.cap[u] >= 4 && (!g.only[u] || g.only[u] === c));
       tap(g, t); rest(g); if (frei && bild(g) === vor) { err(`Level ${i + 1}: Zug ohne Wirkung trotz freier Röhre`); r = 9; break; }
     }
   }
