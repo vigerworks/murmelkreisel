@@ -116,6 +116,8 @@ for (let ph = 0; ph < 12; ph += 1.7) {
   assert.equal(colors(g.tubes[6]), '44', 'die 4 rollt zurück'); assert.ok(tap(g, 0)); while (!settled(g)) step(g, DS, e => { if (e === 'wechsel') ev.push(e); });
   assert.equal(g.done, 1); assert.equal(ev.length, 1); assert.deepEqual(g.wechsel[7], [2]); assert.equal(g.only[7], 2); assert.ok(tap(g, 4)); rest(g); if (g.done < 2) { assert.ok(tap(g, 2)); rest(g); } assert.equal(g.wechsel[7], 0); assert.equal(g.only[7], 0, 'beide fertig: frei');
   g = make({ s: 'oval', c: 1, ws: [0, 0, 0, 0, 0, [1, 2]], t: [[1, 1, 1, 3], [1, 2, 1, 2], [2, 1, 2, 1], [1, 2, 1, 4], [2, 1, 2, 4], []], r: [1, 0, 0, 0, 0, 0] }, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(colors(g.tubes[5]), '', 'auch bei voller Bahn nicht');
+  // Wird die Farbe im Wechselschloss selbst fertig, verschwindet das Schild, statt auf die nächste Farbe zu springen
+  g = make({ s: 'oval', c: 4, ws: [0, 0, 0, 0, 0, [1, 2]], t: [[3, 1], [2, 3], [2, 3], [2, 3], [2], [1, 1, 1]] }, ph); assert.ok(tap(g, 0)); rest(g); assert.ok(g.lock[5]); assert.equal(g.wechsel[5], 0); assert.equal(g.only[5], 0);
   // Sperrfarbe: alles außer dieser einen, bis sie fertig ist
   g = make({ s: 'oval', c: 4, nf: [0, 0, 0, 0, 0, 1], t: [[2, 1], [3, 4], [1, 1, 1], [2, 2, 2, 3], [3, 4, 3], []] }, ph); const h = copy(g); h.tubes[2] = [h.tubes[2][0], ...h.tubes[4].splice(0, 1)]; assert.ok(tap(h, 0)); rest(h); assert.equal(colors(h.tubes[5]), ''); assert.ok(h.cups.some(m => (m & 15) === 1));
   assert.ok(tap(h, 1)); rest(h); assert.equal(colors(h.tubes[5]), '4'); assert.ok(tap(g, 0)); rest(g); assert.equal(g.done, 1); assert.equal(g.nie[5], 0);

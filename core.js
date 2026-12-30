@@ -302,6 +302,8 @@ function pull(g, c, ev) {
 }
 // Was eine fertige Farbe auslöst: Eis taut, ein Stein verschwindet, Schlösser, Klappen und Magnet reagieren.
 // Eis taut nur in sichtbaren Röhren; eine jetzt auftauchende Röhre bringt ihr Eis noch mit
+// Eine fertige oder ausgetauschte Röhre braucht ihr Wechselschloss und ihre Sperrfarbe nicht mehr
+function schildWeg(g, t, ev) { if (g.wechsel[t]) { g.wechsel = g.wechsel.map((w, i) => i === t ? 0 : w); g.only = g.only.map((o, i) => i === t ? 0 : o); ev?.('wechsel', 0, 0); } if (g.nie[t]) { g.nie = g.nie.map((x, i) => i === t ? 0 : x); ev?.('nie', 0, 0); } }
 function folgen(g, c, ev) {
   if (g.tubes.some((b, k) => !g.veil[k] && b.some(x => x & ICE))) { g.tubes = g.tubes.map((b, k) => g.veil[k] ? b : b.map(x => x & ~ICE)); ev?.('thaw', 0, 0); }
   const st = g.cups.indexOf(STONE); if (st >= 0) { g.cups[st] = 0; ev?.('stone', st, 0); }
@@ -319,7 +321,7 @@ function finish(g, ev) {
   for (let t = 0; t < g.tr.n; t++) {
     if (!waits(g, t) || g.veil[t] || g.disc[t] < 0) continue; const c = top(g.tubes[t]); if (g.order.length && g.order[g.done] !== c) continue;
     g.lock[t] = true; g.done++; const all = g.tubes[t].splice(0); ev?.('lock', t, all);
-    folgen(g, c, ev);
+    schildWeg(g, t, ev); folgen(g, c, ev);
     t = -1;
   }
 }
@@ -391,7 +393,7 @@ export function step(g, ds, ev) {
   }
   if (g.disc.some(d => d > 0) && !g.turn && calm(g)) { const t = g.disc.findIndex((d, t) => d > 0 && g.lock[t]); if (t >= 0) drehe(g, t, ev, true); }
   // Glastunnel: Die nächste Röhre rückt auf den Platz einer fertigen nach; ab da läuft es wie beim Doppeldecker
-  if (g.nach.length && !g.turn && calm(g)) { const t = g.lock.findIndex((l, t) => l && !g.deck[t] && !(g.disc[t] > 0)); if (t >= 0) { g.nach = g.nach.slice(); g.deck[t] = g.nach.shift(); if (g.wechsel[t]) { g.wechsel = g.wechsel.map((w, i) => i === t ? 0 : w); g.only = g.only.map((o, i) => i === t ? 0 : o); ev?.('wechsel', 0, 0); } if (g.nie[t]) { g.nie = g.nie.map((x, i) => i === t ? 0 : x); ev?.('nie', 0, 0); } ev?.('nach', t, g.deck[t]); } }
+  if (g.nach.length && !g.turn && calm(g)) { const t = g.lock.findIndex((l, t) => l && !g.deck[t] && !(g.disc[t] > 0)); if (t >= 0) { g.nach = g.nach.slice(); g.deck[t] = g.nach.shift(); schildWeg(g, t, ev); ev?.('nach', t, g.deck[t]); } }
   if (g.deck.some(Boolean)) for (let t = 0; t < n; t++) if (ready(g, t) && (!g.lock[t] || !g.turn && calm(g))) { const voll = g.lock[t]; g.tubes[t] = g.deck[t].slice(); g.deck[t] = null; g.lock[t] = false; g.up[t] = RISE; reveal(g, t); ev?.('deck', t, voll); }
   if (g.key) schluessel(g, ev);
   if (two && !g.turn && calm(g)) { // alles steht: eine nach der anderen hinüberschicken, was auf dem angezeigten Ring gebraucht wird
