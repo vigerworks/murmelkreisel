@@ -110,13 +110,20 @@ for (let ph = 0; ph < 12; ph += 1.7) {
   g = make({ s: 'oval', c: 4, wi: [2, 1, 0, 0, 0, 0], n: [[0, 2, 1, 0]], t: [[1, 1, 3], [3, 2], [], [], [], []] }, ph); assert.ok(canTap(g, 1), 'gibt nach');
   g = make(lv, ph); g.lock[0] = true; assert.equal(neigung(g, 1), 0, 'eingerastet');
 }
-// Zweifarbenröhre: nimmt nur ihre Farben, leer sogar zuerst; fertige Farben fallen weg, zum Schluss ist sie frei
+// Wechselschloss: nimmt immer nur die angezeigte Farbe; wird sie woanders fertig, springt es weiter, nach der letzten ist die Röhre frei
 for (let ph = 0; ph < 12; ph += 1.7) {
-  let g = make({ s: 'oval', c: 4, zf: [0, 0, 0, 0, [1, 2], 0], t: [[2, 3], [3, 1], [3, 1, 2], [2, 1, 1], [], []] }, ph), ev = []; assert.ok(tap(g, 1)); rest(g); assert.equal(colors(g.tubes[3]), '2111'); assert.ok(tap(g, 0)); rest(g); assert.ok(!colors(g.tubes[4]).includes('3'), 'die 3 hat ein anderes Ziel');
-  g = make({ s: 'oval', c: 4, zf: [0, 0, 0, 0, [1, 2], 0], t: [[3, 1], [3, 1, 3], [2, 1, 3], [2, 2], [], []] }, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(colors(g.tubes[4]), '1', 'leer nimmt sie ihre Farbe zuerst'); assert.ok(tap(g, 1)); rest(g); assert.ok(!colors(g.tubes[4]).includes('3'));
-  g = make({ s: 'dreieck', c: 4, zf: [0, 0, 0, 0, 0, 0, 0, [1, 2]], t: [[3, 1, 1], [1, 1], [2, 2, 2], [3, 3], [2], [3], [], []] }, ph); assert.ok(tap(g, 0)); while (!settled(g)) step(g, DS, e => { if (e === 'zwei') ev.push(e); });
-  assert.equal(g.done, 1); assert.equal(ev.length, 1); assert.deepEqual(g.zwei[7], [2]); assert.ok(tap(g, 4)); rest(g); assert.equal(g.zwei[7], 0, 'beide Farben fertig: frei');
-  for (const c of [1, 4]) { g = make({ s: 'oval', c, zf: [0, 0, 0, 0, 0, [1, 2]], t: [[1, 1, 1, 3], [1, 2, 1, 2], [2, 1, 2, 1], [1, 2, 1, 4], [2, 1, 2, 4], []], r: [1, 0, 0, 0, 0, 0] }, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(colors(g.tubes[5]), c === 1 ? '3' : '', 'andere Farbe nur bei voller Bahn'); }
+  let ev = [], g = make({ s: 'dreieck', c: 4, ws: [0, 0, 0, 0, 0, 0, 0, [1, 2]], t: [[3, 1, 1], [1, 1], [2, 2, 2], [3, 3], [2], [3], [4, 4], []] }, ph); assert.ok(tap(g, 6)); rest(g); assert.equal(colors(g.tubes[7]), '', 'andere Farben nie');
+  assert.equal(colors(g.tubes[6]), '44', 'die 4 rollt zurück'); assert.ok(tap(g, 0)); while (!settled(g)) step(g, DS, e => { if (e === 'wechsel') ev.push(e); });
+  assert.equal(g.done, 1); assert.equal(ev.length, 1); assert.deepEqual(g.wechsel[7], [2]); assert.equal(g.only[7], 2); assert.ok(tap(g, 4)); rest(g); if (g.done < 2) { assert.ok(tap(g, 2)); rest(g); } assert.equal(g.wechsel[7], 0); assert.equal(g.only[7], 0, 'beide fertig: frei');
+  g = make({ s: 'oval', c: 1, ws: [0, 0, 0, 0, 0, [1, 2]], t: [[1, 1, 1, 3], [1, 2, 1, 2], [2, 1, 2, 1], [1, 2, 1, 4], [2, 1, 2, 4], []], r: [1, 0, 0, 0, 0, 0] }, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(colors(g.tubes[5]), '', 'auch bei voller Bahn nicht');
+  // Sperrfarbe: alles außer dieser einen, bis sie fertig ist
+  g = make({ s: 'oval', c: 4, nf: [0, 0, 0, 0, 0, 1], t: [[2, 1], [3, 4], [1, 1, 1], [2, 2, 2, 3], [3, 4, 3], []] }, ph); const h = copy(g); h.tubes[2] = [h.tubes[2][0], ...h.tubes[4].splice(0, 1)]; assert.ok(tap(h, 0)); rest(h); assert.equal(colors(h.tubes[5]), ''); assert.ok(h.cups.some(m => (m & 15) === 1));
+  assert.ok(tap(h, 1)); rest(h); assert.equal(colors(h.tubes[5]), '4'); assert.ok(tap(g, 0)); rest(g); assert.equal(g.done, 1); assert.equal(g.nie[5], 0);
+  // Farbplatz: nur für seine Farbe, sie nimmt ihn zuerst und verlässt ihn zuletzt; danach ist er frei
+  const F = { s: 'oval', r: [1, 1, 1, 1, 0, 1], c: 2, fp: [1], t: [[1, 2, 3], [1, 2, 4], [2, 3, 1, 1], [3, 3, 2, 1], [4, 4, 4, 2], []] }; g = make(F, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(g.cups.filter(Boolean).length, 1); assert.ok(!canTap(g, 1), 'der Farbplatz bleibt der 4 versperrt'); assert.ok(canTap(g, 2)); assert.ok(tap(g, 2)); rest(g);
+  assert.equal(colors(g.tubes[2]), '231', 'nur eine 1 hat Platz'); assert.equal(g.cups[g.eigen.indexOf(1)] & 15, 1);
+  g = make({ ...F, c: 3 }, ph); assert.ok(tap(g, 2)); rest(g); assert.equal(g.cups.filter(Boolean).length, 2); assert.equal(g.cups[g.eigen.indexOf(1)] & 15, 1, 'der Farbplatz ist immer dabei');
+  g = make({ s: 'oval', c: 2, fp: [1], t: [[2, 1, 1], [1, 1], [2, 2, 2], [], [], []] }, ph); assert.ok(tap(g, 0)); rest(g); assert.equal(g.done, 1); assert.ok(g.eigen.every(p => !p), 'Farbe fertig: Platz frei');
 }
 // Wendebrett: Vorn sind 1 und 2 fertig, dann dreht es sich; die beiden 3er von vorn liegen hinten in Röhre 4, Zähler und fertige Farben bleiben
 for (let ph = 0; ph < 12; ph += 1.7) {
